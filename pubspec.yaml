@@ -1,0 +1,37 @@
+name: tera
+description: "A private, offline-first companion app for fictional partners, worlds, and lore."
+publish_to: 'none'
+version: 0.1.0-beta+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_animate: ^4.5.2
+  # v19 pulls a Windows sub-package whose xml pin conflicts with `image`;
+  # v18 covers Android/iOS, which is all we schedule on (desktop rings
+  # in-app).
+  flutter_local_notifications: ^18.0.1
+  flutter_quill: ^11.5.1
+  flutter_timezone: ^4.1.0
+  flutter_riverpod: ^3.3.2
+  go_router: ^17.3.0
+  # Pure Dart; only the BYOK AI layer touches the network (offline app
+  # otherwise).
+  http: ^1.2.0
+  image: ^4.9.1
+  image_picker: ^1.2.3
+  path_provider: ^2.1.6
+  sqlite3: 2.9.0
+  sqlite3_flutter_libs: 0.5.34
+  timezone: ^0.10.0
+  uuid: ^4.5.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true

@@ -1,0 +1,209 @@
+# Tera
+
+> Tera (Hindi: तेरा) means "yours" and is also the number 13.
+
+Tera is a private, offline-first companion app for people with fictional
+partners, found family, idols, and alternate selves.
+
+No servers. No accounts. No telemetry.
+
+Data lives locally in one SQLite database, and the only network surface is
+optional BYOK AI messaging.
+
+## What Is Tera?
+
+Tera helps you keep a personal constellation of partners, worlds, and lore:
+
+- partner profiles with relationship types, anniversaries, and alt selves
+- wake-up alarms in your partner's voice and style
+- conversations in Manual mode (write both sides) or BYOK AI mode
+- world and lore hubs with links that preserve referential integrity
+- local gallery images stored losslessly as PNG
+
+The app is designed around three house rules:
+
+- no placeholder/sample user data
+- no guilt mechanics
+- no pretend-online behavior when permissions or services fail
+
+## Features
+
+### Partners
+
+- Rich partner profiles with avatar, identity details, tags, and rich text
+  description
+- Relationship type registry with six built-ins and unlimited custom types
+- Per-partner relationship label, anniversary date, and AI system prompt
+- Alt selves as first-class cards linked to a base partner
+
+### Alarms
+
+- Up to 5 alarms per partner
+- Up to 50 wake messages per alarm with random non-recent selection
+- Android uses real scheduled notifications that can fire with the app closed
+- Desktop (Windows/Linux) uses in-app ring behavior while Tera is open
+- Dismiss and Snooze 10m flows with wake history
+
+### Messaging
+
+- Two modes per conversation:
+  - Manual mode: structured roleplay journal with You/Partner toggle
+  - BYOK AI mode: partner replies via your configured provider/model
+- Saved replies with optional trigger matching
+- System messages for scene breaks and narration
+- Unread tracking, pinning, and per-conversation settings
+
+### Worlds And Lore
+
+- World hub with covers, notes, metadata, and linking
+- Lore entries with scope (base/variant/all variants/freestanding)
+- Paragraph and bullet composition modes
+- Deleting a world never deletes linked partners/lore
+
+### Gallery
+
+- Per-partner image galleries
+- Fullscreen viewing
+- PNG storage pipeline
+
+### Visual System
+
+- Two pastel themes: Rose Quartz and Sapphire Mist
+- Accessibility-conscious scaling and semantics
+
+## Screenshots
+
+Screenshots are planned for the first public beta release assets.
+
+## Platform Support
+
+| Platform | Status | Alarm behavior |
+|---|---|---|
+| Android | Beta build supported | Real scheduled notifications (closed/locked/reboot-safe) |
+| Windows | Beta build supported | In-app ring while Tera is open |
+| Linux | Beta build supported (WSL-assisted build flow) | In-app ring while Tera is open |
+| iOS | Planned | Planned critical-notification style fallback |
+
+## Installation
+
+### Prerequisites
+
+- Flutter SDK compatible with Dart 3.12+
+- Platform toolchains for your target(s)
+
+### Run from source
+
+```sh
+git clone <repo-url> tera
+cd tera
+flutter pub get
+flutter run
+```
+
+### Build targets
+
+```sh
+flutter build apk --release --split-per-abi
+flutter build windows --release
+flutter build linux --release
+```
+
+Android builds are split per ABI (armeabi-v7a, arm64-v8a, x86_64) for
+smaller downloads — install the APK matching your device.
+
+On Windows, [compile-all.bat](compile-all.bat) builds Android + Windows + Linux
+(Linux via WSL distro configuration in that script).
+
+## Project Documentation
+
+Documentation index: [docs/README.md](docs/README.md)
+
+Current architecture/design/feature docs include:
+
+- [docs/architecture/overview.md](docs/architecture/overview.md)
+- [docs/architecture/database.md](docs/architecture/database.md)
+- [docs/architecture/state-management.md](docs/architecture/state-management.md)
+- [docs/features/dashboard.md](docs/features/dashboard.md)
+- [docs/features/partners.md](docs/features/partners.md)
+- [docs/features/worlds.md](docs/features/worlds.md)
+- [docs/features/lore.md](docs/features/lore.md)
+- [docs/features/messaging.md](docs/features/messaging.md)
+- [docs/features/alarms.md](docs/features/alarms.md)
+- [docs/design/design-system.md](docs/design/design-system.md)
+- [docs/design/colors.md](docs/design/colors.md)
+- [docs/design/ui-guidelines.md](docs/design/ui-guidelines.md)
+
+## Roadmap
+
+### Beta (current)
+
+- partner registry and alt-self model
+- alarms and wake history
+- manual + BYOK AI messaging
+- worlds, lore, and gallery systems
+- local-first persistence on SQLite
+
+### Toward v1.0
+
+- entities feature completion
+- backup/export/import workflows
+- expanded profile and world timeline tooling
+- iOS target delivery
+
+### Post-v1.0
+
+See Licensing Roadmap and Repository Policy below.
+
+## FAQ
+
+### Is my data private?
+
+Yes. Tera is local-first with no account and no telemetry.
+
+BYOK AI mode is optional and sends data only to the provider you configure.
+
+### Where is my data stored?
+
+In one local SQLite file named tera.db in the app support directory.
+
+### Do I need an API key?
+
+No. BYOK AI is optional. Manual messaging and core app features work offline.
+
+### Which AI providers are supported?
+
+Anthropic (Claude), Gemini, Llama.cpp server, OpenAI, and OpenRouter.
+
+### Why might an alarm log appear only after interaction on Android?
+
+Wake logs are committed when notification actions are handled. This is a
+mobile lifecycle tradeoff documented in [docs/features/alarms.md](docs/features/alarms.md).
+
+## License
+
+Tera is licensed under GNU Affero General Public License v3.0 only
+(AGPL-3.0-only).
+
+See [LICENSE](LICENSE).
+
+## Licensing Roadmap
+
+During the beta period and through the initial v1.0 release, Tera is licensed
+under the GNU AGPL v3.
+
+After v1.0, future releases may adopt a Business Source License (BUSL) with
+an automatic fallback to the AGPL after two years.
+
+Existing AGPL releases will remain AGPL.
+
+## Repository Policy
+
+During beta and until v1.0:
+
+- GitHub and Codeberg are synchronized.
+
+After v1.0:
+
+- Codeberg becomes the primary development repository.
+- GitHub receives delayed releases approximately two minor versions behind.
+- Older BUSL releases transition to AGPL after two years.
