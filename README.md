@@ -79,8 +79,9 @@ Screenshots are planned for the first public beta release assets.
 
 Tera has no icon or logo yet — no final design has been determined, and the
 app currently ships with the stock Flutter launcher icon. If you'd like to
-contribute an icon or logo design, submissions are very welcome: open an
-issue with your artwork. For reference, the app's visual language is soft
+contribute an icon or logo design, submissions are very welcome:
+[open an issue](https://github.com/AurielSolaris/Tera/issues) with your
+artwork. For reference, the app's visual language is soft
 pastels (see [docs/design/colors.md](docs/design/colors.md)) and its themes
 are Rose Quartz 🌸 and Sapphire Mist 💠.
 
@@ -97,7 +98,8 @@ are Rose Quartz 🌸 and Sapphire Mist 💠.
 an iOS version myself, and there is currently no timeline for one. The
 Flutter codebase should be portable, though — if you have a Mac and an
 iPhone and want to try compiling Tera for Apple platforms, I'd be happy to
-work with you. Open an issue and let's talk.
+work with you. [Open an issue](https://github.com/AurielSolaris/Tera/issues)
+and let's talk.
 
 ## Installation
 
@@ -109,7 +111,7 @@ work with you. Open an issue and let's talk.
 ### Run from source
 
 ```sh
-git clone <repo-url> tera
+git clone https://github.com/AurielSolaris/Tera.git tera
 cd tera
 flutter pub get
 flutter run
@@ -145,8 +147,9 @@ There are three APK files per release, one per processor type:
 | `app-x86_64-release.apk` | Android emulators on a PC. You almost certainly don't want this on a real phone. |
 
 **Step 2 — Download the APK on your phone.**
-Open your phone's browser, go to the project's Releases page, and tap the
-APK file from Step 1. Your browser may warn you something like *"This type
+Open your phone's browser, go to the
+[Releases page](https://github.com/AurielSolaris/Tera/releases), and tap
+the APK file from Step 1. Your browser may warn you something like *"This type
 of file can harm your device."* That is a generic warning shown for **every**
 APK downloaded outside the Play Store, not a judgment about Tera — tap
 **Download anyway** / **Keep**.
@@ -262,7 +265,9 @@ Anthropic (Claude), Gemini, Llama.cpp server, OpenAI, and OpenRouter.
 
 Unsure, and nothing is planned. I don't own any Apple hardware, so I can't
 build or test for iOS. If you have a Mac and want to volunteer to compile
-and test Tera for Apple platforms, open an issue — I'll gladly work with
+and test Tera for Apple platforms,
+[open an issue](https://github.com/AurielSolaris/Tera/issues) — I'll gladly
+work with
 you.
 
 ### Why might an alarm log appear only after interaction on Android?
