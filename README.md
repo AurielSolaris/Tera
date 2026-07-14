@@ -75,6 +75,15 @@ The app is designed around three house rules:
 
 Screenshots are planned for the first public beta release assets.
 
+## Icon Wanted
+
+Tera has no icon or logo yet — no final design has been determined, and the
+app currently ships with the stock Flutter launcher icon. If you'd like to
+contribute an icon or logo design, submissions are very welcome: open an
+issue with your artwork. For reference, the app's visual language is soft
+pastels (see [docs/design/colors.md](docs/design/colors.md)) and its themes
+are Rose Quartz 🌸 and Sapphire Mist 💠.
+
 ## Platform Support
 
 | Platform | Status | Alarm behavior |
@@ -82,7 +91,13 @@ Screenshots are planned for the first public beta release assets.
 | Android | Beta build supported | Real scheduled notifications (closed/locked/reboot-safe) |
 | Windows | Beta build supported | In-app ring while Tera is open |
 | Linux | Beta build supported (WSL-assisted build flow) | In-app ring while Tera is open |
-| iOS | Planned | Planned critical-notification style fallback |
+| iOS | Unplanned / unsure | Would need a volunteer with Apple hardware |
+
+**About iOS:** I don't own an Apple device, so I can't build, test, or ship
+an iOS version myself, and there is currently no timeline for one. The
+Flutter codebase should be portable, though — if you have a Mac and an
+iPhone and want to try compiling Tera for Apple platforms, I'd be happy to
+work with you. Open an issue and let's talk.
 
 ## Installation
 
@@ -113,6 +128,75 @@ smaller downloads — install the APK matching your device.
 
 On Windows, [compile-all.bat](compile-all.bat) builds Android + Windows + Linux
 (Linux via WSL distro configuration in that script).
+
+### Installing the APK on Android (complete beginner guide)
+
+Tera is not on the Play Store. You install it the old-fashioned way, by
+downloading the APK file and opening it. If you have never done this
+before, follow every step — nothing here requires any technical knowledge.
+
+**Step 1 — Figure out which APK you need.**
+There are three APK files per release, one per processor type:
+
+| File | Who it's for |
+|---|---|
+| `app-arm64-v8a-release.apk` | Almost every phone made after ~2017. **Try this one first.** |
+| `app-armeabi-v7a-release.apk` | Older or very cheap phones. Try this if the first one refuses to install. |
+| `app-x86_64-release.apk` | Android emulators on a PC. You almost certainly don't want this on a real phone. |
+
+**Step 2 — Download the APK on your phone.**
+Open your phone's browser, go to the project's Releases page, and tap the
+APK file from Step 1. Your browser may warn you something like *"This type
+of file can harm your device."* That is a generic warning shown for **every**
+APK downloaded outside the Play Store, not a judgment about Tera — tap
+**Download anyway** / **Keep**.
+
+**Step 3 — Open the downloaded file.**
+When the download finishes, tap the download notification. If you missed
+it, open your **Files** (or **Downloads**) app, look in the *Downloads*
+folder, and tap the APK.
+
+**Step 4 — Allow your browser to install apps.**
+The first time, Android will block the install and say something like:
+*"For your security, your phone is not allowed to install unknown apps
+from this source."*
+
+1. Tap **Settings** on that popup.
+2. Turn on **Allow from this source**.
+3. Press the back button — you'll return to the install screen.
+
+(On very old phones, Android 7 or below, this is instead one global switch:
+**Settings → Security → Unknown sources → on**.)
+
+**Step 5 — Install.**
+Tap **Install** and wait. If **Google Play Protect** pops up saying the app
+is from an unknown developer or "unrecognized", tap **More details** →
+**Install anyway**. Again: this appears for any app that isn't distributed
+through Google — it does not mean something is wrong with the file.
+
+**Step 6 — First launch.**
+Open Tera. For wake-up alarms to actually work, allow these when asked:
+
+- **Notifications** (Android 13+ asks on first use)
+- **Alarms & reminders** (so alarms fire at the exact minute, even with the
+  app closed)
+
+If you skipped them, both live in **Settings → Apps → Tera →
+Notifications / Alarms & reminders**.
+
+**Step 7 — Optional cleanup.**
+You can go back to **Settings → Apps → your browser → Install unknown
+apps** and switch the permission off again. It's only needed during
+installation.
+
+**If it says "App not installed":**
+
+- Most likely you grabbed the wrong APK — go back to Step 1 and try the
+  other architecture.
+- If you had an older/different build of Tera installed before, uninstall
+  it first and try again (Android refuses to replace an app whose signature
+  doesn't match).
+- Make sure you have a little free storage.
 
 ## Project Documentation
 
@@ -148,7 +232,7 @@ Current architecture/design/feature docs include:
 - entities feature completion
 - backup/export/import workflows
 - expanded profile and world timeline tooling
-- iOS target delivery
+- an actual app icon (see Icon Wanted above)
 
 ### Post-v1.0
 
@@ -173,6 +257,13 @@ No. BYOK AI is optional. Manual messaging and core app features work offline.
 ### Which AI providers are supported?
 
 Anthropic (Claude), Gemini, Llama.cpp server, OpenAI, and OpenRouter.
+
+### Will there be an iOS version?
+
+Unsure, and nothing is planned. I don't own any Apple hardware, so I can't
+build or test for iOS. If you have a Mac and want to volunteer to compile
+and test Tera for Apple platforms, open an issue — I'll gladly work with
+you.
 
 ### Why might an alarm log appear only after interaction on Android?
 
