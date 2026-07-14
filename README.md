@@ -241,6 +241,15 @@ Current architecture/design/feature docs include:
 
 See Licensing Roadmap and Repository Policy below.
 
+## A Note on Development
+
+Tera is built as a personal project by a solo developer — one who has been
+coding since the age of 14 and is currently studying for a BTech. AI tools
+may be used for assistance during development, but all final code,
+architecture decisions, and project direction are reviewed and maintained
+by the developer. In short: yes, AI is in the toolbox; no, it isn't the
+one steering.
+
 ## FAQ
 
 ### Is my data private?
