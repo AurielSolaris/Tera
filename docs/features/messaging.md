@@ -48,7 +48,7 @@ Providers (always listed A→Z):
 | Gemini | `generativelanguage.googleapis.com` | `system_instruction` + contents |
 | Llama.cpp Server | user's URL + `/v1/chat/completions` | Key optional, model optional |
 | OpenAI | `api.openai.com/v1/chat/completions` | `max_completion_tokens` |
-| OpenRouter | `openrouter.ai/api/v1/chat/completions` | Any model slug |
+| OpenRouter | `openrouter.ai/api/v1/chat/completions` | Any org-prefixed model slug (`anthropic/claude-sonnet-4.6`); sends `HTTP-Referer` + `X-Title` |
 
 - **Keys** are stored per provider in the local database only, sent only to
   that provider, and deletable at any time (conversations then behave as
@@ -64,5 +64,9 @@ Providers (always listed A→Z):
   running token total; each AI message stores its own token count.
 - **Errors, in Tera's voice**: network → "The stars are not aligned…",
   bad key → "The gate is locked…", rate limit → "The heavens are busy…" —
-  with a Retry button under the thread.
+  with a Retry button under the thread. The provider's own error text is shown
+  underneath, so a 400 says *why* (bad model id, unsupported temperature…).
+- **Requests present as a browser** (a Firefox `User-Agent`): the default
+  `Dart/<version>` agent is rejected with a 400/403 by OpenRouter and other
+  WAF-fronted gateways.
 - **Test Connection** in settings does a tiny round-trip before you commit.

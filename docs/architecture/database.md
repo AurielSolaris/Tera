@@ -12,7 +12,7 @@ For why SQLite and not the specced Isar, see
 
 | Table | Notes |
 |---|---|
-| `user_profiles` | The single local profile. No yume type anymore — relationship modes live on partners. |
+| `user_profiles` | The single local profile. No yume type anymore — relationship modes live on partners. Also holds `notifications_enabled` and `seen_release_notes` (version key of the last what's-new popup shown). |
 | `relationship_types` | Hybrid registry: six built-ins seeded at fixed ids 1–6 (`is_builtin = 1`), plus user-created custom types (name, icon, color token, description, anniversary behavior). |
 | `partners` | Identity, Quill description, avatar PNG blob, `relationship_type_id`, `anniversary`, `relationship_label`, `system_prompt`, alt-self links, tags, sort order. |
 | `gallery_images` | Cascade-delete with their partner. |
@@ -36,6 +36,24 @@ Additive and idempotent, in `TeraDatabase._migrate()`:
 - New tables are plain `CREATE TABLE IF NOT EXISTS`.
 
 There is no schema-version counter; every migration must stay safe to re-run.
+Schema changes must always be additive so existing data survives an app
+update untouched.
+
+## Backup, restore, and the swappable handle
+
+`TeraDatabase` exposes its connection through a mutable `db` getter rather than
+a final field, so the handle can be swapped at runtime without any store
+knowing. `exportSnapshot()` writes a clean single-file copy with
+`VACUUM INTO`; `importReplace()` disposes the current handle, drops the
+WAL/SHM sidecars, copies an imported file into place, reopens it, and re-runs
+the schema/migration/seed path — so an older backup is upgraded in place. See
+[../features/backup.md](../features/backup.md).
+
+## Derived, not stored
+
+The Journey feature (days together, month/milestone badges) is computed
+entirely from `partners.anniversary` at read time — it adds no table or
+column. See [../features/journey.md](../features/journey.md).
 
 ## Seeding
 

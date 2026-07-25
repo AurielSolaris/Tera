@@ -17,10 +17,12 @@ Legacy planning/spec files were moved from the repository root into
 | [architecture/state-management.md](architecture/state-management.md) | Riverpod patterns and store interfaces |
 | [features/dashboard.md](features/dashboard.md) | Home, active partner, constellation, recent wakes |
 | [features/partners.md](features/partners.md) | Partner Hub, relationship types, alt selves |
+| [features/journey.md](features/journey.md) | Days together, month and milestone badges |
 | [features/worlds.md](features/worlds.md) | World Hub, linking integrity |
 | [features/lore.md](features/lore.md) | Lore entries, scopes, bullet composer |
 | [features/messaging.md](features/messaging.md) | Conversations: Manual mode, saved replies, BYOK AI |
 | [features/alarms.md](features/alarms.md) | Partner alarms, ring screen, platform trigger layers |
+| [features/backup.md](features/backup.md) | `.trbz` export/import and the database swap |
 | [design/design-system.md](design/design-system.md) | Tokens, components, motion |
 | [design/colors.md](design/colors.md) | Rose Quartz & Sapphire Mist palettes |
 | [design/ui-guidelines.md](design/ui-guidelines.md) | House rules: no placeholders, no guilt, empty states |

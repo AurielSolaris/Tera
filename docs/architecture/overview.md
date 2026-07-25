@@ -14,7 +14,8 @@ lib/
     ├── data/                  # store interfaces + SQLite / in-memory impls
     │   └── tera_database.dart # owns the handle, schema, migrations, seeds
     ├── services/              # ai_service, notification_service,
-    │                          # alarm_ring_controller, image pipelines
+    │                          # alarm_ring_controller, backup_service,
+    │                          # image pipelines
     ├── *_providers.dart       # Riverpod notifiers per domain
     ├── router.dart            # go_router: guard + routes + 5-tab shell
     ├── theme/tera_theme.dart  # TeraColors ThemeExtension + ThemeData
@@ -43,6 +44,11 @@ abstract class PartnerStore {
 `main()` overrides each provider with the SQLite implementation; widget
 tests override with in-memory fakes. No test ever needs native SQLite
 binaries.
+
+Stores hold their `TeraDatabase` and read through its `db` getter rather than
+a cached handle, so a backup import can swap the underlying connection out
+from under every store at once. See
+[../features/backup.md](../features/backup.md).
 
 ## Navigation
 

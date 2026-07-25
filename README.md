@@ -15,10 +15,12 @@ optional BYOK AI messaging.
 Tera helps you keep a personal constellation of partners, worlds, and lore:
 
 - partner profiles with relationship types, anniversaries, and alt selves
+- a journey tracker: days spent with each partner, plus month and milestone badges
 - wake-up alarms in your partner's voice and style
 - conversations in Manual mode (write both sides) or BYOK AI mode
 - world and lore hubs with links that preserve referential integrity
 - local gallery images stored losslessly as PNG
+- backup and restore everything to a single `.trbz` file
 
 The app is designed around three house rules:
 
@@ -35,6 +37,15 @@ The app is designed around three house rules:
 - Relationship type registry with six built-ins and unlimited custom types
 - Per-partner relationship label, anniversary date, and AI system prompt
 - Alt selves as first-class cards linked to a base partner
+
+### Journey
+
+- Days spent with each partner, counted from their anniversary
+- Milestone badges: 1 / 3 / 6 months, then 1 / 3 / 5 / 10 years, with a
+  progress bar to the next one
+- Twelve calendar-month badges for the current year, cleared as each full
+  month elapses
+- Reached from the trophy in the dashboard app bar or a partner's profile
 
 ### Alarms
 
@@ -65,6 +76,14 @@ The app is designed around three house rules:
 - Per-partner image galleries
 - Fullscreen viewing
 - PNG storage pipeline
+
+### Backup & Restore
+
+- Export everything (partners, worlds, lore, alarms, messages, images) to a
+  single `.trbz` file from Settings
+- Restore on any device; imports are validated and migrate old backups up to
+  the current schema
+- No cloud, no account — the file is yours to keep
 
 ### Visual System
 
@@ -129,7 +148,9 @@ Android builds are split per ABI (armeabi-v7a, arm64-v8a, x86_64) for
 smaller downloads — install the APK matching your device.
 
 On Windows, [compile-all.bat](compile-all.bat) builds Android + Windows + Linux
-(Linux via WSL distro configuration in that script).
+(Linux via WSL distro configuration in that script). On Linux,
+[compile-all.sh](compile-all.sh) builds Android + Linux natively (Windows can't
+be cross-compiled from Linux).
 
 ### Installing the APK on Android (complete beginner guide)
 
@@ -212,10 +233,12 @@ Current architecture/design/feature docs include:
 - [docs/architecture/state-management.md](docs/architecture/state-management.md)
 - [docs/features/dashboard.md](docs/features/dashboard.md)
 - [docs/features/partners.md](docs/features/partners.md)
+- [docs/features/journey.md](docs/features/journey.md)
 - [docs/features/worlds.md](docs/features/worlds.md)
 - [docs/features/lore.md](docs/features/lore.md)
 - [docs/features/messaging.md](docs/features/messaging.md)
 - [docs/features/alarms.md](docs/features/alarms.md)
+- [docs/features/backup.md](docs/features/backup.md)
 - [docs/design/design-system.md](docs/design/design-system.md)
 - [docs/design/colors.md](docs/design/colors.md)
 - [docs/design/ui-guidelines.md](docs/design/ui-guidelines.md)
@@ -225,15 +248,16 @@ Current architecture/design/feature docs include:
 ### Beta (current)
 
 - partner registry and alt-self model
+- journey tracker with month and milestone badges
 - alarms and wake history
 - manual + BYOK AI messaging
 - worlds, lore, and gallery systems
+- backup/restore via `.trbz` archives
 - local-first persistence on SQLite
 
 ### Toward v1.0
 
 - entities feature completion
-- backup/export/import workflows
 - expanded profile and world timeline tooling
 - an actual app icon (see Icon Wanted above)
 

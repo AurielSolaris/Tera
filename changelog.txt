@@ -509,3 +509,101 @@ any hour of the day, analyzer silent, root clean, no git
 history yet — that part happens on the other side of the
 push.
 =============================================================
+
+
+-------------------------------------------------------------
+ DEVLOG #12 — 2026-07-25 — "Days, badges, and a way home"
+-------------------------------------------------------------
+Version 0.2.0-beta (+2 build). Three real features, one 400
+hunted to ground, and a popup that knows when to shut up.
+
+* JOURNEY. Every partner with an anniversary now has a
+  journey: how many days you've spent together (day one is
+  the anniversary itself), and two badge sets earned purely
+  from that date — no new table, all derived at read time.
+  - Milestones: 1 / 3 / 6 months, then 1 / 3 / 5 / 10 years,
+    each unlocking on the true calendar date (short months
+    clamp), with a progress bar to the next one.
+  - Months Cleared, scoped to the CURRENT year: twelve Jan–Dec
+    badges that clear as each full month elapses within the
+    relationship, resetting every January. (First cut counted
+    every past year; the user wanted this year, so this year
+    it is — and the year-milestones moved below the months.)
+  - A hub at /journey (longest-together first, un-dated
+    partners gathered at the bottom) and a per-partner detail,
+    reached from a trophy in the dashboard bar or a profile.
+  - The math lives in one pure-Dart file, unit-tested; the
+    dashboard's anniversary line now shares the same counter
+    so the number matches everywhere.
+
+* BACKUP & RESTORE — .trbz ("Tera binary zip"). All of Tera
+  is one SQLite file, so a backup is that file plus a manifest,
+  zipped:
+  - Export writes a clean single-file snapshot with SQLite
+    VACUUM INTO, wraps it with manifest.json (magic marker,
+    version, timestamp, per-table counts) via the `archive`
+    package, and saves through file_picker (mobile writes the
+    bytes; desktop hands back a path we write).
+  - Import validates the embedded db read-only (integrity_check
+    + a user_profiles probe) BEFORE touching anything, shows a
+    confirm dialog listing what's inside and that it replaces
+    everything, then swaps the live database out from under
+    every store and reloads.
+  - The enabler: TeraDatabase now reads through a mutable `db`
+    getter instead of a final field. importReplace() disposes
+    the handle, drops the WAL/SHM sidecars, copies the file in,
+    reopens, and re-runs schema + migrations — so an OLD backup
+    upgrades in place. Real-sqlite tests prove the round-trip
+    and the migration.
+
+* THE 400. BYOK AI messaging was throwing 400s, and the app
+  hid the reason behind a themed line. Three fixes:
+  - Requests now present as a browser (a Firefox User-Agent).
+    Dart's default `Dart/<version>` agent is rejected outright
+    by OpenRouter and other WAF-fronted gateways. This was the
+    whole bug.
+  - OpenRouter also gets HTTP-Referer + X-Title, and its docs
+    confirm it wants org-prefixed slugs (anthropic/claude-...).
+  - The provider's REAL error text now shows under the themed
+    message in the thread and the Test Connection toast, so a
+    400 finally says why. (Confirmed along the way that the
+    newest Claude models reject temperature with a 400 and the
+    app already omits it for them.)
+
+* WHAT'S NEW, ONCE. A release-notes popup that shows this
+  version's changes exactly once, then never again — a
+  seen_release_notes column on the profile remembers the last
+  version shown. Fresh installs skip it (nothing is "new" to
+  someone who just arrived); only upgrading users see it. The
+  in-app copy is kept word-for-word in step with the GitHub
+  changelog.
+
+* SAFER UPGRADES, STATED OUTRIGHT. Schema changes are additive
+  and the database migrates cleanly on every open, so old data
+  survives an update untouched. A pre-migration db opened
+  through TeraDatabase keeps its rows and gains the new columns
+  — there's a test for exactly that now.
+
+Build & housekeeping:
+* ANDROID compileSdk -> 36. file_picker's
+  flutter_plugin_android_lifecycle now requires consumers to
+  compile against API 36. The failing check was on the plugin
+  SUBPROJECT, not the app, so the fix forces every Android
+  subproject up to 36 in an afterEvaluate — registered BEFORE
+  the evaluationDependsOn(:app) block, or the self-dependency
+  force-evaluates :app first and afterEvaluate throws.
+* COMPILE-ALL.SH, for the Linux folks. Builds Android + Linux
+  natively (Windows can't be cross-compiled from Linux, the
+  mirror image of what compile-all.bat's WSL step does).
+* New deps: archive (pure Dart zip) and file_picker 8.1.0.
+  Also did a within-constraints upgrade — uuid 4.6.0, posix,
+  the quill native bridges — verified green. Left the pinned
+  ones alone: sqlite3 2.x, flutter_local_notifications 18.
+
+Docs: README, docs index, database, overview, and messaging
+all updated; new feature docs for journey and backup.
+
+State of the world: version 0.2.0-beta, 94 tests green,
+analyzer silent. The constellation counts your days now, and
+you can finally take it with you.
+=============================================================
