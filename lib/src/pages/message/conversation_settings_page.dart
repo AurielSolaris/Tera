@@ -147,7 +147,11 @@ class _ConversationSettingsPageState
       );
     } on AiServiceException catch (e) {
       if (!mounted) return;
-      showTeraToast(context, e.message);
+      final detail = e.detail?.trim();
+      showTeraToast(
+        context,
+        detail == null || detail.isEmpty ? e.message : '${e.message} — $detail',
+      );
     } finally {
       if (mounted) setState(() => _testing = false);
     }

@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,8 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../alarm_providers.dart';
+import '../app_info.dart';
+import '../backup_providers.dart';
 import '../message_providers.dart';
+import '../models/journey.dart';
 import '../models/partner.dart';
+import '../services/backup_service.dart';
 import '../models/partner_alarm.dart';
 import '../models/user_profile.dart';
 import '../partner_providers.dart';
@@ -17,6 +23,20 @@ import '../services/notification_service.dart';
 import '../theme/tera_theme.dart';
 import '../widgets/alarm_widgets.dart';
 import '../widgets/partner_widgets.dart';
+
+/// One-shot-per-session guard so the post-frame callback doesn't re-fire the
+/// release-notes dialog on every rebuild before the profile flag is saved.
+final _releaseNotesShownProvider =
+    NotifierProvider<_ReleaseNotesShownNotifier, bool>(
+      _ReleaseNotesShownNotifier.new,
+    );
+
+class _ReleaseNotesShownNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void markShown() => state = true;
+}
 
 /// Shell around the five bottom-nav branches. No popups, no guilt.
 class DashboardShell extends ConsumerWidget {
@@ -31,13 +51,89 @@ class DashboardShell extends ConsumerWidget {
     );
   }
 
+  /// Shows the what's-new dialog once when the profile hasn't seen this
+  /// version's notes. Dismissing (or tapping Got it) records it permanently.
+  void _maybeShowReleaseNotes(BuildContext context, WidgetRef ref) {
+    final profile = ref.read(profileProvider);
+    if (profile == null ||
+        profile.seenReleaseNotes == kReleaseNotesVersion ||
+        ref.read(_releaseNotesShownProvider)) {
+      return;
+    }
+    // Defer the provider write out of build() — Riverpod rejects modifying a
+    // provider mid-build. The re-check guards against a rebuild racing us.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted || ref.read(_releaseNotesShownProvider)) return;
+      ref.read(_releaseNotesShownProvider.notifier).markShown();
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          final colors = Theme.of(dialogContext).extension<TeraColors>()!;
+          return AlertDialog(
+            title: const Text(kReleaseNotesTitle),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final note in kReleaseNotes)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '\u{2022} ',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: colors.primary,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              note,
+                              style: TextStyle(
+                                fontSize: 14,
+                                height: 1.35,
+                                color: colors.text,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Got it'),
+              ),
+            ],
+          );
+        },
+      ).whenComplete(
+        () => ref
+            .read(profileProvider.notifier)
+            .markReleaseNotesSeen(kReleaseNotesVersion),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(totalUnreadProvider);
+    _maybeShowReleaseNotes(context, ref);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tera'),
         actions: [
+          IconButton(
+            tooltip: 'Journey',
+            icon: const Icon(Icons.emoji_events_outlined),
+            onPressed: () => context.push('/journey'),
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
@@ -354,14 +450,17 @@ class _AnniversaryLine extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final partner in celebrating)
-            Text(
-              '\u{1F382} '
-              '${now.difference(partner.anniversary!).inDays} days '
-              'with ${partner.name}.',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: colors.text,
+            InkWell(
+              onTap: () => context.push('/partner/${partner.id}/journey'),
+              child: Text(
+                '\u{1F382} '
+                '${daysTogether(partner.anniversary, now)} days '
+                'with ${partner.name}.',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: colors.text,
+                ),
               ),
             ),
         ],
@@ -1099,12 +1198,191 @@ class _SettingsSheet extends ConsumerWidget {
                       .read(profileProvider.notifier)
                       .setTheme(selection.first),
                 ),
+                const SizedBox(height: 20),
+                Divider(color: colors.border),
+                const SizedBox(height: 20),
+                Text(
+                  'Backup & Restore',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Save everything — partners, worlds, lore, alarms, and '
+                  'messages — to a .trbz file, or restore from one. Restoring '
+                  'replaces all current data.',
+                  style: TextStyle(fontSize: 12, color: colors.textMuted),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.upload_file_outlined, size: 18),
+                        label: const Text('Export'),
+                        onPressed: () => _exportBackup(context, ref),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.download_outlined, size: 18),
+                        label: const Text('Import'),
+                        onPressed: () => _importBackup(context, ref),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  bool get _isMobile => Platform.isAndroid || Platform.isIOS;
+
+  Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await ref.read(backupServiceProvider).exportArchive();
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .split('T')
+          .first
+          .replaceAll('-', '');
+      final outPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save Tera backup',
+        fileName: 'tera-backup-$stamp.$trbzExtension',
+        type: FileType.custom,
+        allowedExtensions: const [trbzExtension],
+        // On mobile FilePicker writes the bytes itself; on desktop it returns
+        // a path for us to write to.
+        bytes: _isMobile ? bytes : null,
+      );
+      if (outPath == null) return; // user cancelled
+      if (!_isMobile) {
+        await File(outPath).writeAsBytes(bytes, flush: true);
+      }
+      if (!context.mounted) return;
+      _toast(messenger, context, 'Backup saved.', success: true);
+    } catch (e) {
+      if (!context.mounted) return;
+      _toast(messenger, context, 'Export failed: $e');
+    }
+  }
+
+  Future<void> _importBackup(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Choose a Tera backup',
+        type: FileType.custom,
+        allowedExtensions: const [trbzExtension],
+        withData: true,
+      );
+      if (picked == null) return; // user cancelled
+      final file = picked.files.single;
+      final bytes =
+          file.bytes ??
+          (file.path != null ? await File(file.path!).readAsBytes() : null);
+      if (bytes == null) {
+        if (!context.mounted) return;
+        _toast(messenger, context, 'Could not read that file.');
+        return;
+      }
+
+      final service = ref.read(backupServiceProvider);
+      final manifest = service.inspect(bytes); // throws if not a Tera backup
+
+      if (!context.mounted) return;
+      final confirmed = await _confirmRestore(context, manifest);
+      if (confirmed != true) return;
+
+      await service.importArchive(bytes);
+      reloadAfterImport(ref);
+      if (!context.mounted) return;
+      Navigator.of(context).pop(); // close the settings sheet
+      _toast(messenger, context, 'Backup restored.', success: true);
+    } on FormatException catch (e) {
+      if (!context.mounted) return;
+      _toast(messenger, context, e.message);
+    } catch (e) {
+      if (!context.mounted) return;
+      _toast(messenger, context, 'Import failed: $e');
+    }
+  }
+
+  Future<bool?> _confirmRestore(BuildContext context, BackupManifest manifest) {
+    final colors = Theme.of(context).extension<TeraColors>()!;
+    final summary = manifest.counts.entries
+        .where((e) => e.value > 0)
+        .map((e) => '${e.value} ${e.key}')
+        .join(', ');
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Restore this backup?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              summary.isEmpty ? 'An empty backup.' : 'Contains: $summary.',
+              style: TextStyle(color: colors.text),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Saved ${formatAnniversary(manifest.createdAt, withYear: true)} '
+              'by Tera ${manifest.appVersion}.',
+              style: TextStyle(fontSize: 12, color: colors.textMuted),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'This replaces everything currently in the app. This cannot be '
+              'undone.',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colors.text,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Restore'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _toast(
+    ScaffoldMessengerState messenger,
+    BuildContext context,
+    String message, {
+    bool success = false,
+  }) {
+    final colors = Theme.of(context).extension<TeraColors>()!;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 3),
+          backgroundColor: success ? colors.success : null,
+        ),
+      );
   }
 }
 

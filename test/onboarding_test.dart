@@ -14,6 +14,7 @@ import 'package:tera/src/data/world_store.dart';
 import 'package:tera/src/data/ai_credential_store.dart';
 import 'package:tera/src/lore_providers.dart';
 import 'package:tera/src/message_providers.dart';
+import 'package:tera/src/app_info.dart';
 import 'package:tera/src/models/user_profile.dart';
 import 'package:tera/src/pages/onboarding/you_page.dart';
 import 'package:tera/src/partner_providers.dart';
@@ -58,7 +59,10 @@ UserProfile completedProfile() {
     ..username = 'test_user'
     ..appTheme = AppTheme.roseQuartz
     ..sharingMode = SharingMode.partial
-    ..onboardingComplete = true;
+    ..onboardingComplete = true
+    // A returning user who has already dismissed this version's what's-new
+    // popup — keeps it from covering the dashboard during widget tests.
+    ..seenReleaseNotes = kReleaseNotesVersion;
 }
 
 void main() {
@@ -149,6 +153,35 @@ void main() {
 
       expect(find.text('Your constellation is empty.'), findsOneWidget);
       expect(find.text('Tell us about you'), findsNothing);
+    });
+  });
+
+  group('release notes popup', () {
+    testWidgets('shows once for an upgrading user, then persists as seen', (
+      tester,
+    ) async {
+      // An existing user from before this version — seenReleaseNotes defaults
+      // to '' (as the additive migration leaves it).
+      final store = InMemoryProfileStore(completedProfile()..seenReleaseNotes = '');
+      await tester.pumpWidget(buildApp(store));
+      await tester.pumpAndSettle();
+
+      expect(find.text(kReleaseNotesTitle), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Got it'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(kReleaseNotesTitle), findsNothing);
+      expect(store.load()!.seenReleaseNotes, kReleaseNotesVersion);
+    });
+
+    testWidgets('does not show for a user who already saw it', (tester) async {
+      await tester.pumpWidget(
+        buildApp(InMemoryProfileStore(completedProfile())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(kReleaseNotesTitle), findsNothing);
     });
   });
 

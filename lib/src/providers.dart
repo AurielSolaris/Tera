@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import 'app_info.dart';
 import 'data/profile_store.dart';
 import 'models/user_profile.dart';
 
@@ -34,6 +35,9 @@ class ProfileNotifier extends Notifier<UserProfile?> {
       ..appTheme = draft.appTheme
       ..sharingMode = draft.sharingMode
       ..onboardingComplete = true
+      // Fresh installs have no "old" to catch up on — skip the what's-new
+      // popup for this version so only upgrading users see it.
+      ..seenReleaseNotes = kReleaseNotesVersion
       ..createdAt = now
       ..updatedAt = now;
     ref.read(profileStoreProvider).save(profile);
@@ -45,6 +49,18 @@ class ProfileNotifier extends Notifier<UserProfile?> {
     if (profile == null) return;
     profile
       ..appTheme = theme
+      ..updatedAt = DateTime.now();
+    ref.read(profileStoreProvider).save(profile);
+    state = profile;
+  }
+
+  /// Records that the release-notes popup for [version] has been shown, so it
+  /// never appears again for this profile.
+  void markReleaseNotesSeen(String version) {
+    final profile = state;
+    if (profile == null || profile.seenReleaseNotes == version) return;
+    profile
+      ..seenReleaseNotes = version
       ..updatedAt = DateTime.now();
     ref.read(profileStoreProvider).save(profile);
     state = profile;

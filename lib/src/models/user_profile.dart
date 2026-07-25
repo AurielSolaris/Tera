@@ -25,6 +25,11 @@ class UserProfile {
 
   // ── Meta ──
   bool onboardingComplete = false;
+
+  /// Version key of the release-notes popup last shown to this user. When it
+  /// differs from the current [kReleaseNotesVersion], the popup appears once.
+  String seenReleaseNotes = '';
+
   DateTime createdAt = DateTime.now();
   DateTime updatedAt = DateTime.now();
 }

@@ -34,8 +34,8 @@ class SqliteProfileStore implements ProfileStore {
         INSERT INTO user_profiles
           (uuid, username, age, gender, pronouns, app_theme,
            sharing_mode, notifications_enabled, onboarding_complete,
-           created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           seen_release_notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''',
         [
           p.uuid,
@@ -47,6 +47,7 @@ class SqliteProfileStore implements ProfileStore {
           p.sharingMode.name,
           p.notificationsEnabled ? 1 : 0,
           p.onboardingComplete ? 1 : 0,
+          p.seenReleaseNotes,
           p.createdAt.millisecondsSinceEpoch,
           p.updatedAt.millisecondsSinceEpoch,
         ],
@@ -59,7 +60,7 @@ class SqliteProfileStore implements ProfileStore {
           uuid = ?, username = ?, age = ?, gender = ?, pronouns = ?,
           app_theme = ?, sharing_mode = ?,
           notifications_enabled = ?, onboarding_complete = ?,
-          created_at = ?, updated_at = ?
+          seen_release_notes = ?, created_at = ?, updated_at = ?
         WHERE id = ?
         ''',
         [
@@ -72,6 +73,7 @@ class SqliteProfileStore implements ProfileStore {
           p.sharingMode.name,
           p.notificationsEnabled ? 1 : 0,
           p.onboardingComplete ? 1 : 0,
+          p.seenReleaseNotes,
           p.createdAt.millisecondsSinceEpoch,
           p.updatedAt.millisecondsSinceEpoch,
           p.id,
@@ -92,6 +94,7 @@ class SqliteProfileStore implements ProfileStore {
       ..sharingMode = SharingMode.values.byName(row['sharing_mode'] as String)
       ..notificationsEnabled = (row['notifications_enabled'] as int) != 0
       ..onboardingComplete = (row['onboarding_complete'] as int) != 0
+      ..seenReleaseNotes = (row['seen_release_notes'] as String?) ?? ''
       ..createdAt = DateTime.fromMillisecondsSinceEpoch(
         row['created_at'] as int,
       )

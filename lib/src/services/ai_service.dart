@@ -83,6 +83,12 @@ class AiService {
 
   static const _timeout = Duration(seconds: 120);
 
+  /// Some gateways (OpenRouter and other Cloudflare-fronted APIs) reject the
+  /// default `Dart/<version>` user agent with a 400/403. Present as a browser.
+  static const _userAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) '
+      'Gecko/20100101 Firefox/135.0';
+
   /// Sends [history] to the provider and returns the partner's reply.
   /// [systemPrompt] is required — callers resolve the conversation override /
   /// partner prompt / generated default before getting here.
@@ -145,6 +151,11 @@ class AiService {
           temperature,
           maxTokens,
           maxTokensField: 'max_tokens',
+          // OpenRouter attribution headers (its docs recommend both).
+          extraHeaders: const {
+            'HTTP-Referer': 'https://github.com/AurielSolaris/Tera',
+            'X-Title': 'Tera',
+          },
         ),
       };
     } on AiServiceException {
@@ -309,6 +320,7 @@ class AiService {
     int maxTokens, {
     required String maxTokensField,
     bool includeTemperature = true,
+    Map<String, String> extraHeaders = const {},
   }) async {
     final body = <String, dynamic>{
       if (model.isNotEmpty) 'model': model,
@@ -324,6 +336,7 @@ class AiService {
       headers: {
         'content-type': 'application/json',
         if (apiKey.isNotEmpty) 'authorization': 'Bearer $apiKey',
+        ...extraHeaders,
       },
       body: body,
     );
@@ -356,7 +369,11 @@ class AiService {
     required Map<String, dynamic> body,
   }) async {
     final response = await _client
-        .post(uri, headers: headers, body: jsonEncode(body))
+        .post(
+          uri,
+          headers: {'user-agent': _userAgent, ...headers},
+          body: jsonEncode(body),
+        )
         .timeout(_timeout);
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw AiServiceException(_authError, _bodySnippet(response));

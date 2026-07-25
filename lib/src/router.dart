@@ -5,6 +5,8 @@ import 'pages/alarm/alarm_form_page.dart';
 import 'pages/alarm/alarm_list_page.dart';
 import 'pages/alarm/quick_message_page.dart';
 import 'pages/dashboard_page.dart';
+import 'pages/journey/journey_hub_page.dart';
+import 'pages/journey/partner_journey_page.dart';
 import 'pages/lore/lore_detail_page.dart';
 import 'pages/lore/lore_form_page.dart';
 import 'pages/lore/lore_hub_page.dart';
@@ -105,6 +107,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/journey',
+        builder: (context, state) => const JourneyHubPage(),
+      ),
+      GoRoute(
         path: '/partner/new',
         builder: (context, state) => PartnerFormPage(
           baseId: int.tryParse(state.uri.queryParameters['baseId'] ?? ''),
@@ -147,6 +153,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/partner/:id/gallery',
         builder: (context, state) => PartnerGalleryPage(
+          partnerId: int.parse(state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: '/partner/:id/journey',
+        builder: (context, state) => PartnerJourneyPage(
           partnerId: int.parse(state.pathParameters['id']!),
         ),
       ),

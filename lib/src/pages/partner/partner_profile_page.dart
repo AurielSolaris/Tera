@@ -87,6 +87,11 @@ class _PartnerProfilePageState extends ConsumerState<PartnerProfilePage> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Journey',
+            icon: const Icon(Icons.emoji_events_outlined),
+            onPressed: () => context.push('/partner/${partner.id}/journey'),
+          ),
+          IconButton(
             tooltip: 'Gallery',
             icon: const Icon(Icons.photo_library_outlined),
             onPressed: () => context.push('/partner/${partner.id}/gallery'),

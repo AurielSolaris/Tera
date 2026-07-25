@@ -1,23 +1,42 @@
+import 'dart:io';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import '../models/relationship_type.dart';
 
-/// Owns the SQLite handle and schema. All stores share one instance.
+/// Owns the SQLite handle and schema. All stores share one instance and read
+/// through the [db] getter, so a backup import can swap the underlying handle
+/// out from under them without any store needing to know.
 class TeraDatabase {
-  TeraDatabase._(this.db) {
-    db.execute('PRAGMA foreign_keys = ON;');
-    db.execute(_createProfiles);
-    db.execute(_createRelationshipTypes);
-    db.execute(_createPartners);
-    db.execute(_createGallery);
-    db.execute(_createLore);
-    db.execute(_createWorlds);
-    db.execute(_createAlarms);
-    db.execute(_createAlarmLogs);
-    db.execute(_createConversations);
-    db.execute(_createMessages);
-    db.execute(_createAutoReplies);
-    db.execute(_createAiCredentials);
+  TeraDatabase._(this._db, this.path) {
+    _initialize();
+  }
+
+  /// Absolute path to the backing file, or ':memory:' for the test database.
+  final String path;
+
+  Database _db;
+
+  /// The live handle. Read fresh on every access so it survives an import.
+  Database get db => _db;
+
+  /// Creates every table (idempotent), applies additive migrations, and
+  /// re-seeds built-ins. Safe to call on both a brand-new file and an
+  /// imported one — which is how an older backup gets upgraded in place.
+  void _initialize() {
+    _db.execute('PRAGMA foreign_keys = ON;');
+    _db.execute(_createProfiles);
+    _db.execute(_createRelationshipTypes);
+    _db.execute(_createPartners);
+    _db.execute(_createGallery);
+    _db.execute(_createLore);
+    _db.execute(_createWorlds);
+    _db.execute(_createAlarms);
+    _db.execute(_createAlarmLogs);
+    _db.execute(_createConversations);
+    _db.execute(_createMessages);
+    _db.execute(_createAutoReplies);
+    _db.execute(_createAiCredentials);
     _migrate();
     _seedRelationshipTypes();
   }
@@ -75,6 +94,12 @@ class TeraDatabase {
         'ADD COLUMN notifications_enabled INTEGER NOT NULL DEFAULT 0',
       );
     }
+    if (!profileColumns.contains('seen_release_notes')) {
+      db.execute(
+        "ALTER TABLE user_profiles "
+        "ADD COLUMN seen_release_notes TEXT NOT NULL DEFAULT ''",
+      );
+    }
     // Beta Finalizing § 1: relationship modes moved onto partners; the old
     // NOT NULL column would break inserts if left behind.
     if (profileColumns.contains('yume_type')) {
@@ -85,15 +110,45 @@ class TeraDatabase {
   factory TeraDatabase.open(String path) {
     final db = sqlite3.open(path);
     db.execute('PRAGMA journal_mode = WAL;');
-    return TeraDatabase._(db);
+    return TeraDatabase._(db, path);
   }
 
   /// For tests and tooling.
-  factory TeraDatabase.inMemory() => TeraDatabase._(sqlite3.openInMemory());
+  factory TeraDatabase.inMemory() =>
+      TeraDatabase._(sqlite3.openInMemory(), ':memory:');
 
-  final Database db;
+  void close() => _db.dispose();
 
-  void close() => db.dispose();
+  /// Writes a consistent single-file snapshot of the current data to
+  /// [destinationPath] (no WAL sidecars), for backup export. Overwrites any
+  /// existing file at that path.
+  void exportSnapshot(String destinationPath) {
+    final out = File(destinationPath);
+    if (out.existsSync()) out.deleteSync();
+    // VACUUM INTO won't bind a parameter, so quote the path as a literal.
+    final quoted = destinationPath.replaceAll("'", "''");
+    _db.execute("VACUUM INTO '$quoted'");
+  }
+
+  /// Replaces all live data with the database file at [sourcePath], then
+  /// re-runs [_initialize] so an older backup is migrated up to the current
+  /// schema in place. Callers must reload every provider afterward.
+  void importReplace(String sourcePath) {
+    if (path == ':memory:') {
+      throw StateError('Cannot import into an in-memory database');
+    }
+    _db.dispose();
+    // Drop WAL/SHM sidecars so the reopened DB reads only the imported file.
+    for (final suffix in const ['-wal', '-shm']) {
+      final sidecar = File('$path$suffix');
+      if (sidecar.existsSync()) sidecar.deleteSync();
+    }
+    File(sourcePath).copySync(path);
+    final fresh = sqlite3.open(path);
+    fresh.execute('PRAGMA journal_mode = WAL;');
+    _db = fresh;
+    _initialize();
+  }
 
   static const _createProfiles = '''
     CREATE TABLE IF NOT EXISTS user_profiles (
@@ -107,6 +162,7 @@ class TeraDatabase {
       sharing_mode TEXT NOT NULL,
       notifications_enabled INTEGER NOT NULL DEFAULT 0,
       onboarding_complete INTEGER NOT NULL DEFAULT 0,
+      seen_release_notes TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );

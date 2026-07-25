@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "app.tera.auriel"
-    compileSdk = flutter.compileSdkVersion
+    // file_picker's flutter_plugin_android_lifecycle requires compiling
+    // against API 36; the Flutter default is still 34. targetSdk stays on the
+    // Flutter default so runtime behavior is unchanged.
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

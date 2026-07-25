@@ -1,7 +1,7 @@
 name: tera
 description: "A private, offline-first companion app for fictional partners, worlds, and lore."
 publish_to: 'none'
-version: 0.1.0-beta+1
+version: 0.2.0-beta+2
 
 environment:
   sdk: ^3.12.2
@@ -28,6 +28,8 @@ dependencies:
   sqlite3_flutter_libs: 0.5.34
   timezone: ^0.10.0
   uuid: ^4.5.3
+  archive: ^4.0.9
+  file_picker: 8.1.0
 
 dev_dependencies:
   flutter_test:

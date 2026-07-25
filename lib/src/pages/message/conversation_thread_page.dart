@@ -296,7 +296,14 @@ class _ConversationThreadPageState
       _append(MessageSender.partner, reply.content, tokens: reply.tokensUsed);
     } on AiServiceException catch (e) {
       if (!mounted) return;
-      setState(() => _aiError = e.message);
+      // Surface the provider's own error text under the themed line — a 400
+      // otherwise hides exactly why (bad model id, unsupported temperature…).
+      final detail = e.detail?.trim();
+      setState(
+        () => _aiError = detail == null || detail.isEmpty
+            ? e.message
+            : '${e.message}\n$detail',
+      );
     } finally {
       if (mounted) setState(() => _generating = false);
     }

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'src/alarm_providers.dart';
+import 'src/app_info.dart';
+import 'src/backup_providers.dart';
 import 'src/data/ai_credential_store.dart';
 import 'src/data/alarm_store.dart';
 import 'src/data/gallery_store.dart';
@@ -21,6 +23,7 @@ import 'src/message_providers.dart';
 import 'src/partner_providers.dart';
 import 'src/providers.dart';
 import 'src/router.dart';
+import 'src/services/backup_service.dart';
 import 'src/theme/tera_theme.dart';
 import 'src/widgets/alarm_widgets.dart';
 import 'src/world_providers.dart';
@@ -49,6 +52,9 @@ Future<void> main() async {
         autoReplyStoreProvider.overrideWithValue(SqliteAutoReplyStore(db)),
         aiCredentialStoreProvider.overrideWithValue(
           SqliteAiCredentialStore(db),
+        ),
+        backupServiceProvider.overrideWithValue(
+          BackupService(db, appVersion: kAppVersion),
         ),
       ],
       child: const TeraApp(),
