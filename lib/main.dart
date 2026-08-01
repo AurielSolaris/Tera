@@ -15,6 +15,7 @@ import 'src/data/lore_store.dart';
 import 'src/data/message_store.dart';
 import 'src/data/partner_store.dart';
 import 'src/data/profile_store.dart';
+import 'src/data/proxy_store.dart';
 import 'src/data/relationship_type_store.dart';
 import 'src/data/tera_database.dart';
 import 'src/data/world_store.dart';
@@ -22,6 +23,7 @@ import 'src/lore_providers.dart';
 import 'src/message_providers.dart';
 import 'src/partner_providers.dart';
 import 'src/providers.dart';
+import 'src/proxy_providers.dart';
 import 'src/router.dart';
 import 'src/services/backup_service.dart';
 import 'src/theme/tera_theme.dart';
@@ -52,6 +54,10 @@ Future<void> main() async {
         autoReplyStoreProvider.overrideWithValue(SqliteAutoReplyStore(db)),
         aiCredentialStoreProvider.overrideWithValue(
           SqliteAiCredentialStore(db),
+        ),
+        proxyStoreProvider.overrideWithValue(SqliteProxyStore(db)),
+        galleryFolderStoreProvider.overrideWithValue(
+          SqliteGalleryFolderStore(db),
         ),
         backupServiceProvider.overrideWithValue(
           BackupService(db, appVersion: kAppVersion),

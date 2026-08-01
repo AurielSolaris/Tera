@@ -42,10 +42,13 @@ to Manual without it.
 
 Providers (always listed A→Z):
 
-| Provider | Endpoint | Notes |
+| Provider | Default endpoint | Notes |
 |---|---|---|
 | Anthropic (Claude) | `api.anthropic.com/v1/messages` | Sampling params auto-omitted on models that reject them |
+| DeepSeek | `api.deepseek.com/v1/chat/completions` | OpenAI schema |
 | Gemini | `generativelanguage.googleapis.com` | `system_instruction` + contents |
+| GLM (Z.ai / Zhipu) | `api.z.ai/api/paas/v4/chat/completions` | Region chip for `open.bigmodel.cn` |
+| Kimi (Moonshot) | `api.moonshot.ai/v1/chat/completions` | Region chip for `api.moonshot.cn` |
 | Llama.cpp Server | user's URL + `/v1/chat/completions` | Key optional, model optional |
 | OpenAI | `api.openai.com/v1/chat/completions` | `max_completion_tokens` |
 | OpenRouter | `openrouter.ai/api/v1/chat/completions` | Any org-prefixed model slug (`anthropic/claude-sonnet-4.6`); sends `HTTP-Referer` + `X-Title` |
@@ -53,6 +56,16 @@ Providers (always listed A→Z):
 - **Keys** are stored per provider in the local database only, sent only to
   that provider, and deletable at any time (conversations then behave as
   Manual until reconfigured).
+- **Every provider takes an optional endpoint override**, not just llama.cpp.
+  `resolveEndpoint()` accepts a bare host, a base ending at `/v1`, or the full
+  URL, and assumes `http` for loopback and `https` for everything else. This
+  is what makes the regional deployments and any mirror reachable — GLM and
+  Kimi run separate mainland-China hosts with separate keys, and pointing a
+  key at the wrong one is the usual reason a working key 404s. Both are
+  offered as one-tap chips.
+- **A proxy applies to all of them.** Every request goes through the single
+  client built from the saved proxy settings, so nothing here needs
+  per-provider network configuration. See [proxy.md](proxy.md).
 - **System prompt** resolution: conversation override → partner's AI
   Personality → auto-generated from the partner's profile (identity,
   description excerpt, relationship type + label, anniversary).
@@ -63,7 +76,9 @@ Providers (always listed A→Z):
 - **Per-conversation knobs**: temperature slider, max response tokens,
   running token total; each AI message stores its own token count.
 - **Errors, in Tera's voice**: network → "The stars are not aligned…",
-  bad key → "The gate is locked…", rate limit → "The heavens are busy…" —
+  bad key → "The gate is locked…", rate limit → "The heavens are busy…",
+  proxy 407 → "The proxy refused you…", TLS handshake → points at the
+  untrusted-certificate switch —
   with a Retry button under the thread. The provider's own error text is shown
   underneath, so a 400 says *why* (bad model id, unsupported temperature…).
 - **Requests present as a browser** (a Firefox `User-Agent`): the default

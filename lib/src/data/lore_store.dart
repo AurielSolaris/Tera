@@ -39,6 +39,7 @@ class SqliteLoreStore implements LoreStore {
       lore.chronologicalOrder?.millisecondsSinceEpoch,
       jsonEncode(lore.tags),
       lore.isPinned ? 1 : 0,
+      lore.sourceFile,
       lore.createdAt.millisecondsSinceEpoch,
       lore.updatedAt.millisecondsSinceEpoch,
     ];
@@ -47,8 +48,9 @@ class SqliteLoreStore implements LoreStore {
         INSERT INTO lores
           (user_uuid, title, subtitle, content, format, entity_id, partner_id,
            variant_partner_id, scope, world_id, timeline_date,
-           chronological_order, tags, is_pinned, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           chronological_order, tags, is_pinned, source_file, created_at,
+           updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''', values);
       lore.id = _db.db.lastInsertRowId;
     } else {
@@ -58,7 +60,7 @@ class SqliteLoreStore implements LoreStore {
           user_uuid = ?, title = ?, subtitle = ?, content = ?, format = ?,
           entity_id = ?, partner_id = ?, variant_partner_id = ?, scope = ?,
           world_id = ?, timeline_date = ?, chronological_order = ?, tags = ?,
-          is_pinned = ?, created_at = ?, updated_at = ?
+          is_pinned = ?, source_file = ?, created_at = ?, updated_at = ?
         WHERE id = ?
       ''',
         [...values, lore.id],
@@ -90,6 +92,7 @@ class SqliteLoreStore implements LoreStore {
           : DateTime.fromMillisecondsSinceEpoch(chronologicalOrder)
       ..tags = (jsonDecode(row['tags'] as String) as List).cast<String>()
       ..isPinned = (row['is_pinned'] as int) != 0
+      ..sourceFile = row['source_file'] as String?
       ..createdAt = DateTime.fromMillisecondsSinceEpoch(
         row['created_at'] as int,
       )

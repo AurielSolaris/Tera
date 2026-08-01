@@ -63,6 +63,15 @@ The app is designed around three house rules:
 - Saved replies with optional trigger matching
 - System messages for scene breaks and narration
 - Unread tracking, pinning, and per-conversation settings
+- Eight providers: Anthropic, DeepSeek, Gemini, GLM, Kimi, llama.cpp, OpenAI,
+  OpenRouter — each with an optional custom endpoint, and a region picker for
+  the providers that run separate mainland-China deployments
+
+### Network
+
+- Optional HTTP proxy for AI requests, with optional sign-in
+- Local servers skipped by default, so a llama.cpp server keeps working
+- Nothing else in Tera opens a socket, so one switch covers the whole app
 
 ### Worlds And Lore
 
@@ -71,11 +80,24 @@ The app is designed around three house rules:
 - Paragraph and bullet composition modes
 - Deleting a world never deletes linked partners/lore
 
+### Lore Import
+
+- Bring in Markdown, plain text, or PDF files — or paste Markdown directly
+- Headings, lists, quotes, links, and emphasis are preserved and **rendered**,
+  because imports become the same rich text the editor writes
+- Split a long document at its headings, or one entry per PDF page
+- Front matter fills in title, subtitle, tags, and timeline
+- The PDF reader is written in-repo — no third-party dependency, works on
+  every platform Tera ships to
+
 ### Gallery
 
-- Per-partner image galleries
-- Fullscreen viewing
-- PNG storage pipeline
+- Per-partner image galleries with nested folders
+- Tags, plus search across captions and tags in every folder at once
+- Move and tag any existing picture: right-click, long-press, or the ⋮ in the
+  fullscreen viewer — all three work on every platform
+- Deleting a folder never deletes what is inside it
+- Fullscreen viewing and a PNG storage pipeline
 
 ### Backup & Restore
 
@@ -151,6 +173,36 @@ On Windows, [compile-all.bat](compile-all.bat) builds Android + Windows + Linux
 (Linux via WSL distro configuration in that script). On Linux,
 [compile-all.sh](compile-all.sh) builds Android + Linux natively (Windows can't
 be cross-compiled from Linux).
+
+### Tests
+
+```sh
+flutter test
+flutter analyze
+```
+
+**208 tests across 13 files**, all passing, analyzer clean. Pure Dart — no
+mocking framework, no golden files, no checked-in fixture binaries, and
+nothing that touches the network, so the suite runs anywhere in a few seconds.
+
+Coverage spans the data layer (SQLite stores and migrations against a real
+in-memory database), the pure logic (alarm scheduling, journey badges, lore
+scopes, Markdown conversion, PDF parsing, proxy routing), and widget tests
+that boot the real app with in-memory stores and navigate it by tapping.
+
+Two of them are worth calling out:
+
+- **Backwards compatibility is asserted, not assumed.** The suite builds a
+  previous-version database by hand, opens it through the current code, and
+  checks both that every row survives and that new columns arrive with
+  defaults matching the old behaviour — on a plain open and through a `.trbz`
+  restore, which is the path a real upgrade takes.
+- **The PDF tests build real PDFs byte by byte** rather than checking in
+  samples — including a compressed content stream, a font's Unicode map, a
+  deliberately incorrect length field, and a file with no cross-reference
+  table — and assert each refusal on the message the user would see.
+
+See [docs/testing.md](docs/testing.md) for the per-file breakdown.
 
 ### Installing the APK on Android (complete beginner guide)
 
@@ -236,9 +288,13 @@ Current architecture/design/feature docs include:
 - [docs/features/journey.md](docs/features/journey.md)
 - [docs/features/worlds.md](docs/features/worlds.md)
 - [docs/features/lore.md](docs/features/lore.md)
+- [docs/features/lore-import.md](docs/features/lore-import.md)
+- [docs/features/gallery.md](docs/features/gallery.md)
 - [docs/features/messaging.md](docs/features/messaging.md)
+- [docs/features/proxy.md](docs/features/proxy.md)
 - [docs/features/alarms.md](docs/features/alarms.md)
 - [docs/features/backup.md](docs/features/backup.md)
+- [docs/testing.md](docs/testing.md)
 - [docs/design/design-system.md](docs/design/design-system.md)
 - [docs/design/colors.md](docs/design/colors.md)
 - [docs/design/ui-guidelines.md](docs/design/ui-guidelines.md)
@@ -250,8 +306,10 @@ Current architecture/design/feature docs include:
 - partner registry and alt-self model
 - journey tracker with month and milestone badges
 - alarms and wake history
-- manual + BYOK AI messaging
-- worlds, lore, and gallery systems
+- manual + BYOK AI messaging across eight providers
+- optional HTTP proxy for AI requests
+- worlds and lore, with Markdown/PDF import
+- galleries with nested folders, tags, and search
 - backup/restore via `.trbz` archives
 - local-first persistence on SQLite
 
@@ -292,7 +350,28 @@ No. BYOK AI is optional. Manual messaging and core app features work offline.
 
 ### Which AI providers are supported?
 
-Anthropic (Claude), Gemini, Llama.cpp server, OpenAI, and OpenRouter.
+Anthropic (Claude), DeepSeek, Gemini, GLM (Z.ai / Zhipu), Kimi (Moonshot),
+Llama.cpp server, OpenAI, and OpenRouter.
+
+Every one of them takes an optional custom endpoint, so mirrors and gateways
+work too. GLM and Kimi each run a separate mainland-China deployment with its
+own keys; both hosts are one tap away in the provider settings.
+
+### Can Tera go through a proxy?
+
+Yes — Settings → Network → Proxy. Address, port, and optional sign-in. It
+applies to every provider, since AI messaging is the only thing in Tera that
+opens a socket. Local servers are skipped by default so a llama.cpp server on
+your own machine keeps working.
+
+### How well is this tested?
+
+208 tests across 13 files, all green, with no analyzer issues — see
+[docs/testing.md](docs/testing.md). Notably, backwards compatibility is
+asserted rather than assumed: the suite builds an old-version database by
+hand, opens it through the current code, and checks both that every row
+survives and that new columns arrive with defaults matching the old
+behaviour — including through a `.trbz` restore.
 
 ### Will there be an iOS version?
 

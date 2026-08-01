@@ -5,6 +5,7 @@ import 'lore_providers.dart';
 import 'message_providers.dart';
 import 'partner_providers.dart';
 import 'providers.dart';
+import 'proxy_providers.dart';
 import 'services/backup_service.dart';
 import 'world_providers.dart';
 
@@ -29,4 +30,7 @@ void reloadAfterImport(WidgetRef ref) {
   ref.invalidate(messagesProvider);
   ref.invalidate(autoRepliesProvider);
   ref.invalidate(aiCredentialsProvider);
+  // A backup written before 0.3.0 has no proxy table; the store reads that
+  // back as "no proxy", which is the behaviour that backup was made under.
+  ref.invalidate(proxySettingsProvider);
 }

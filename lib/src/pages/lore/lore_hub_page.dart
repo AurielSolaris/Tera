@@ -157,6 +157,11 @@ class _LoreHubPageState extends ConsumerState<LoreHubPage> {
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: 'Import from a file',
+                    icon: const Icon(Icons.file_download_outlined),
+                    onPressed: () => context.push('/lore/import'),
+                  ),
                   PopupMenuButton<_LoreFilter>(
                     tooltip: 'Filter',
                     onSelected: (filter) => setState(() {
@@ -239,6 +244,7 @@ class _LoreHubPageState extends ConsumerState<LoreHubPage> {
                   ? _EmptyLoreState(
                       filtered: hasFilters,
                       onAdd: () => context.push('/lore/new'),
+                      onImport: () => context.push('/lore/import'),
                       onClear: () => setState(() {
                         _search.clear();
                         _query = '';
@@ -274,11 +280,13 @@ class _EmptyLoreState extends StatelessWidget {
   const _EmptyLoreState({
     required this.filtered,
     required this.onAdd,
+    required this.onImport,
     required this.onClear,
   });
 
   final bool filtered;
   final VoidCallback onAdd;
+  final VoidCallback onImport;
   final VoidCallback onClear;
 
   @override
@@ -326,6 +334,12 @@ class _EmptyLoreState extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             OutlinedButton(onPressed: onAdd, child: const Text('+ Add Lore')),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: onImport,
+              icon: const Icon(Icons.file_download_outlined, size: 18),
+              label: const Text('Import from a file'),
+            ),
           ],
         ),
       ),

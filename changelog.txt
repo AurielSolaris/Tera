@@ -1,4 +1,4 @@
-=============================================================
+﻿=============================================================
  TERA — DEVLOG
  Tera (Hindi: तेरा) — "yours". Also the number 13.
  A private world for partners, lore, and the selves between.
@@ -606,4 +606,168 @@ all updated; new feature docs for journey and backup.
 State of the world: version 0.2.0-beta, 94 tests green,
 analyzer silent. The constellation counts your days now, and
 you can finally take it with you.
+=============================================================
+
+
+-------------------------------------------------------------
+ DEVLOG #13 — 2026-07-31 — "Doors, drawers, and other people's
+                            words"
+-------------------------------------------------------------
+Version 0.3.0-beta. Three features that all amount to the same
+thing: let what already exists get in, and let what's in get
+organized.
+
+* THE INTERNET, WHEN IT'S NOT LET IN. Proxy support, in
+  Settings -> Network. Address, port, optional sign-in, and two
+  switches that matter:
+  - "Skip the proxy for local servers", ON by default, because
+    the moment you turn a corporate proxy on it will refuse to
+    route to 127.0.0.1 and your llama.cpp server dies with it.
+    Covers loopback, *.local, and the three private ranges.
+  - "Accept untrusted certificates", OFF by default, for the
+    workplace proxies that re-sign TLS. It's a real downgrade
+    and it's labelled as one rather than hidden behind a
+    friendly word.
+  Only the BYOK layer opens a socket, so this one page governs
+  the app's entire network behaviour. Not configured = direct
+  connections, exactly as before. A proxy switched on with no
+  address routes direct rather than failing; there is no way to
+  configure the app into being unable to make a request.
+  Test Proxy opens and closes a socket to the address you typed
+  and nothing else — no third-party "is the internet up"
+  endpoint, which would sit badly in an app that otherwise
+  never phones home.
+  407 and TLS handshake failures now say what actually went
+  wrong instead of hiding under "the stars are not aligned".
+
+* DEEPSEEK, GLM, KIMI. Three first-class providers, joining
+  Anthropic, Gemini, OpenAI, OpenRouter, and llama.cpp. All
+  three speak the plain OpenAI chat schema, so the work wasn't
+  the protocol — it was the addresses.
+  GLM and Kimi each run a SEPARATE mainland-China deployment
+  with separate keys, and pointing a key at the wrong host is
+  the usual reason a key that definitely works 404s. Both hosts
+  are now one-tap chips.
+  Which meant the endpoint override, previously llama.cpp-only,
+  had to grow up: EVERY provider takes an optional endpoint
+  now. resolveEndpoint() accepts a bare host, a base stopping
+  at /v1, or the full URL, and assumes http for loopback and
+  https for everything else — because people paste all three
+  forms and all three should work.
+  The proxy covers all of them for free: one client, built once
+  from the settings, watched by aiServiceProvider. Save a proxy
+  and the next request uses it; no restart.
+
+* OTHER PEOPLE'S WORDS. Lore import — Markdown, plain text, or
+  a PDF, or just paste into the box.
+  The point is that it renders. Everything converts to the SAME
+  Quill Delta the rich-text editor writes, so an imported entry
+  shows up with real headings, lists, quotes and bold, and then
+  opens in the normal editor like anything else. No second
+  content format, no read-only import.
+  The Markdown converter is written in-repo: ATX and setext
+  headings, nested lists, blockquotes, fences, emphasis, links,
+  escapes. H4-H6 collapse to H3 with bold, since Quill has
+  three levels. Unclosed markers stay literal, so a lone
+  asterisk and snake_case_name survive. Front matter fills in
+  title, subtitle, tags, timeline — and a named world only
+  pre-selects if a world by that name ALREADY exists. Tera
+  doesn't invent records you didn't make.
+  Long documents split at # or ##, or one entry per page for a
+  PDF. A single heading at the top is a title, not a split
+  point. Content before the first heading becomes its own entry
+  instead of being quietly dropped.
+
+* THE PDF PARSER, WRITTEN BY HAND. This was the decision of the
+  release. The pure-Dart PDF packages on pub are desktop-only,
+  or mobile-only, or arrive under a licence that would follow
+  anyone who builds Tera. None of those fit an app that ships
+  to Android, Windows and Linux and is meant to stay freely
+  buildable. So: ~900 lines of PDF reader in the repo.
+  It scans every `N G obj` rather than trusting the xref table,
+  which means damaged tables and incrementally-updated files
+  parse anyway. Inflates FlateDecode, ASCIIHex, ASCII85. Walks
+  the page tree from the catalog honouring inherited
+  /Resources, and falls back to every /Type /Page object if the
+  catalog is unreachable. Runs the text operators tracking
+  Td/TD/T*/Tm to work out where lines actually break. Maps
+  codes through /ToUnicode CMaps, then /Encoding /Differences
+  glyph names, then WinAnsi.
+  What it can't do, it SAYS: not a PDF, encrypted, or scans —
+  and the scan message explains that the words are part of the
+  image, because "no text found" would just look like a bug.
+  Then reflowExtractedText() rejoins the lines a PDF only broke
+  because the page ran out of width, and repairs words
+  hyphenated across the break, so paragraphs read as
+  paragraphs.
+
+* DRAWERS FOR THE GALLERY. Folders, tags, and search, per
+  partner.
+  Folders nest five deep — enough to organize, shallow enough
+  that the breadcrumb still fits on a phone. A folder can't be
+  moved inside itself.
+  DELETING A FOLDER NEVER DELETES WHAT'S IN IT. Its pictures
+  and subfolders move up to where it was, and the dialog tells
+  you the count before you confirm. folder_id deliberately has
+  no foreign key: a picture has to be able to outlive the
+  folder it sat in, and a dangling id reads as the root instead
+  of cascading a delete through someone's gallery.
+  Tags are free-form and lowercase, and the editor suggests
+  ones already in use so the vocabulary stays consistent
+  without a controlled list.
+  Every action reaches a picture you ALREADY had three ways:
+  right-click, long-press, or the triple-dot in the fullscreen
+  viewer — so you never have to back out of an image to file
+  or tag it. All three are registered on every platform rather
+  than behind a build check; a mouse on an Android tablet gets
+  right-click and a touchscreen laptop keeps long-press. Only
+  the menu's SHAPE is conditional: anchored to the pointer on
+  a right-click, a bottom sheet on touch, a popup on desktop.
+  Long-press stays on each tile's own InkWell so the ripple
+  survives and two recognisers can't fire on one press.
+  Search matches captions and tags, #term restricts to tags,
+  and it looks through the WHOLE gallery rather than the open
+  folder — otherwise a tag you know exists comes back empty.
+  The result line says so.
+
+* BACKWARDS COMPATIBLE, AND PROVEN. The standing rule held:
+  every schema change additive, every new column defaulting to
+  whatever the old rows already did. Pre-0.3.0 pictures read as
+  untagged and at the gallery root, which is how they behaved
+  when there were no tags or folders. Pre-0.3.0 lore reads as
+  hand-written, which all of it was. A pre-0.3.0 database has
+  no proxy table, which reads back as "no proxy" — the
+  behaviour it was running with.
+  Not assumed: asserted. database_test builds a 0.2.0-shaped
+  database by hand, opens it through TeraDatabase, and checks
+  both that every row survives AND that the new columns arrive
+  with the right defaults — on a plain open and through a .trbz
+  restore, which is the path a real upgrade takes.
+
+THE TEST SUITE. 94 -> 208 tests, 13 files, all green, analyzer
+silent. Pure Dart, no mocking framework, no golden files, no
+fixture binaries, nothing touching the network.
+The two new suites are the interesting ones:
+* pdf_test.dart (19) builds real PDFs byte by byte instead of
+  checking in samples — a deflated content stream, a ToUnicode
+  CMap, /Differences glyph names, a font inherited from the
+  page tree, a deliberately WRONG /Length, and a document with
+  no xref at all. Every refusal is asserted on its message, not
+  just on throwing.
+* markdown_test.dart (41) feeds every converted document to
+  Document.fromJson, which is strict about trailing newlines.
+  A passing test therefore means the detail page can really
+  render the import, not just that the JSON looked plausible.
+Also: proxyRouteFor was pulled out as a plain function so the
+test exercises the real routing decision instead of
+re-implementing it, and it's checked against every provider's
+default endpoint including both regional hosts.
+
+Docs: new feature docs for lore-import, gallery, and proxy;
+database, messaging, and the docs index updated; a new
+docs/testing.md describing what the suite actually covers.
+
+State of the world: version 0.3.0-beta, 208 tests green,
+analyzer silent. The doors open both ways now, and there are
+drawers to put things in.
 =============================================================

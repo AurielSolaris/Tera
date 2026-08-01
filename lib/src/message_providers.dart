@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/ai_credential_store.dart';
 import 'data/message_store.dart';
 import 'models/conversation.dart';
+import 'proxy_providers.dart';
 import 'services/ai_service.dart';
+import 'services/proxy_http_client.dart';
 
 /// Overridden in `main()` with SQLite-backed stores (in-memory in tests).
 final conversationStoreProvider = Provider<ConversationStore>(
@@ -26,7 +28,14 @@ final aiCredentialStoreProvider = Provider<AiCredentialStore>(
   ),
 );
 
-final aiServiceProvider = Provider<AiService>((ref) => AiService());
+/// Rebuilt whenever the proxy changes, so a saved proxy takes effect on the
+/// next request without restarting the app. The old client is closed with the
+/// old provider.
+final aiServiceProvider = Provider<AiService>((ref) {
+  final client = buildHttpClient(ref.watch(proxySettingsProvider));
+  ref.onDispose(client.close);
+  return AiService(client: client);
+});
 
 // ── Conversations ──
 

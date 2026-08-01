@@ -28,6 +28,7 @@ class TeraDatabase {
     _db.execute(_createProfiles);
     _db.execute(_createRelationshipTypes);
     _db.execute(_createPartners);
+    _db.execute(_createGalleryFolders);
     _db.execute(_createGallery);
     _db.execute(_createLore);
     _db.execute(_createWorlds);
@@ -37,6 +38,7 @@ class TeraDatabase {
     _db.execute(_createMessages);
     _db.execute(_createAutoReplies);
     _db.execute(_createAiCredentials);
+    _db.execute(_createProxySettings);
     _migrate();
     _seedRelationshipTypes();
   }
@@ -65,12 +67,20 @@ class TeraDatabase {
     }
   }
 
+  /// Column names of [table], for guarding additive migrations.
+  Set<String> _columnsOf(String table) => db
+      .select('PRAGMA table_info($table)')
+      .map((row) => row['name'] as String)
+      .toSet();
+
   /// Additive migrations for databases created before a column existed.
+  ///
+  /// Every step here is additive by hard rule: an older database — including
+  /// one restored from an older `.trbz` — is upgraded in place and keeps every
+  /// row it already had. Nothing is dropped except columns the app can no
+  /// longer satisfy (see yume_type below).
   void _migrate() {
-    final columns = db
-        .select('PRAGMA table_info(partners)')
-        .map((row) => row['name'] as String)
-        .toSet();
+    final columns = _columnsOf('partners');
     if (!columns.contains('world_name')) {
       db.execute('ALTER TABLE partners ADD COLUMN world_name TEXT');
     }
@@ -84,10 +94,7 @@ class TeraDatabase {
       db.execute('ALTER TABLE partners ADD COLUMN system_prompt TEXT');
     }
 
-    final profileColumns = db
-        .select('PRAGMA table_info(user_profiles)')
-        .map((row) => row['name'] as String)
-        .toSet();
+    final profileColumns = _columnsOf('user_profiles');
     if (!profileColumns.contains('notifications_enabled')) {
       db.execute(
         'ALTER TABLE user_profiles '
@@ -104,6 +111,26 @@ class TeraDatabase {
     // NOT NULL column would break inserts if left behind.
     if (profileColumns.contains('yume_type')) {
       db.execute('ALTER TABLE user_profiles DROP COLUMN yume_type');
+    }
+
+    // 0.3.0 — gallery organization. Existing images land at the gallery root
+    // with no tags, which is exactly how they behaved before folders existed.
+    final galleryColumns = _columnsOf('gallery_images');
+    if (!galleryColumns.contains('tags')) {
+      db.execute(
+        "ALTER TABLE gallery_images ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+      );
+    }
+    if (!galleryColumns.contains('folder_id')) {
+      // Deliberately not a foreign key: deleting a folder must never cascade
+      // into deleting the pictures inside it. A dangling id reads as root.
+      db.execute('ALTER TABLE gallery_images ADD COLUMN folder_id INTEGER');
+    }
+
+    // 0.3.0 — provenance for lore imported from a PDF or Markdown file.
+    // Null on everything written by hand, before and after this release.
+    if (!_columnsOf('lores').contains('source_file')) {
+      db.execute('ALTER TABLE lores ADD COLUMN source_file TEXT');
     }
   }
 
@@ -214,6 +241,25 @@ class TeraDatabase {
     );
   ''';
 
+  /// Gallery subfolders, one tree per partner. [parent_id] is null at the
+  /// root; a nested folder points at its parent and cascades with it, so
+  /// deleting a branch never leaves unreachable folders behind. Images are
+  /// re-parented rather than deleted — see [_createGallery].
+  static const _createGalleryFolders = '''
+    CREATE TABLE IF NOT EXISTS gallery_folders (
+      id INTEGER PRIMARY KEY,
+      partner_id INTEGER NOT NULL
+        REFERENCES partners(id) ON DELETE CASCADE,
+      parent_id INTEGER
+        REFERENCES gallery_folders(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+  ''';
+
+  /// [folder_id] has no foreign key on purpose: a picture must outlive the
+  /// folder it sat in. An id pointing at a folder that no longer exists is
+  /// treated as the gallery root.
   static const _createGallery = '''
     CREATE TABLE IF NOT EXISTS gallery_images (
       id INTEGER PRIMARY KEY,
@@ -221,6 +267,8 @@ class TeraDatabase {
         REFERENCES partners(id) ON DELETE CASCADE,
       bytes BLOB NOT NULL,
       caption TEXT,
+      tags TEXT NOT NULL DEFAULT '[]',
+      folder_id INTEGER,
       created_at INTEGER NOT NULL
     );
   ''';
@@ -242,6 +290,7 @@ class TeraDatabase {
       chronological_order INTEGER,
       tags TEXT NOT NULL DEFAULT '[]',
       is_pinned INTEGER NOT NULL DEFAULT 0,
+      source_file TEXT,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -357,6 +406,23 @@ class TeraDatabase {
       api_key TEXT NOT NULL DEFAULT '',
       base_url TEXT,
       updated_at INTEGER NOT NULL
+    );
+  ''';
+
+  /// A single row (id 1) holding the outbound HTTP proxy. Absent on every
+  /// database written before 0.3.0, which reads back as "no proxy" — the
+  /// behaviour those builds already had.
+  static const _createProxySettings = '''
+    CREATE TABLE IF NOT EXISTS proxy_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      is_enabled INTEGER NOT NULL DEFAULT 0,
+      host TEXT NOT NULL DEFAULT '',
+      port INTEGER NOT NULL DEFAULT 8080,
+      username TEXT,
+      password TEXT,
+      bypass_local INTEGER NOT NULL DEFAULT 1,
+      allow_bad_certificates INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL DEFAULT 0
     );
   ''';
 }

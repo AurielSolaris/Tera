@@ -18,6 +18,11 @@ final galleryStoreProvider = Provider<GalleryStore>(
   (ref) => throw UnimplementedError('galleryStoreProvider must be overridden'),
 );
 
+final galleryFolderStoreProvider = Provider<GalleryFolderStore>(
+  (ref) =>
+      throw UnimplementedError('galleryFolderStoreProvider must be overridden'),
+);
+
 final partnersProvider = NotifierProvider<PartnersNotifier, List<Partner>>(
   PartnersNotifier.new,
 );

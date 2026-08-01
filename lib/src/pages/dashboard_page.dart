@@ -19,6 +19,7 @@ import '../models/partner_alarm.dart';
 import '../models/user_profile.dart';
 import '../partner_providers.dart';
 import '../providers.dart';
+import '../proxy_providers.dart';
 import '../services/notification_service.dart';
 import '../theme/tera_theme.dart';
 import '../widgets/alarm_widgets.dart';
@@ -1101,6 +1102,7 @@ class _SettingsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<TeraColors>()!;
     final profile = ref.watch(profileProvider);
+    final proxy = ref.watch(proxySettingsProvider);
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -1199,6 +1201,43 @@ class _SettingsSheet extends ConsumerWidget {
                       .setTheme(selection.first),
                 ),
                 const SizedBox(height: 20),
+                Divider(color: colors.border),
+                const SizedBox(height: 20),
+                Text(
+                  'Network',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.lan_outlined, color: colors.primary),
+                    title: Text(
+                      'Proxy',
+                      style: TextStyle(fontSize: 14, color: colors.text),
+                    ),
+                    subtitle: Text(
+                      proxy.isUsable
+                          ? 'AI requests go through ${proxy.authority}.'
+                          : 'AI requests connect directly.',
+                      style: TextStyle(fontSize: 12, color: colors.textMuted),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      // Grab the router before the sheet's context is torn
+                      // down by the pop.
+                      final router = GoRouter.of(context);
+                      Navigator.of(context).pop();
+                      router.push('/settings/proxy');
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Divider(color: colors.border),
                 const SizedBox(height: 20),
                 Text(

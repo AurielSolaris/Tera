@@ -8,6 +8,7 @@ import '../../message_providers.dart';
 import '../../models/conversation.dart';
 import '../../models/partner.dart';
 import '../../partner_providers.dart';
+import '../../proxy_providers.dart';
 import '../../services/ai_service.dart';
 import '../../theme/tera_theme.dart';
 import '../../widgets/partner_widgets.dart';
@@ -109,7 +110,10 @@ class _ConversationSettingsPageState
   void _saveCredential() {
     final key = _apiKey.text.trim();
     final baseUrl = _baseUrl.text.trim();
-    if (key.isEmpty && baseUrl.isEmpty) return;
+    // Nothing typed and nothing stored — don't create an empty row. If one
+    // already exists, write through so clearing the endpoint sticks.
+    final existing = ref.read(aiCredentialsProvider)[_provider];
+    if (key.isEmpty && baseUrl.isEmpty && existing == null) return;
     ref
         .read(aiCredentialsProvider.notifier)
         .save(
@@ -307,6 +311,7 @@ class _ConversationSettingsPageState
       );
     }
 
+    final proxy = ref.watch(proxySettingsProvider);
     final types = ref.watch(relationshipTypesProvider);
     final defaultPrompt =
         partner.systemPrompt ??
@@ -407,17 +412,61 @@ class _ConversationSettingsPageState
                       if (p != null) _switchProvider(p);
                     },
                   ),
-                  if (_provider.requiresBaseUrl) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _baseUrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Server URL',
-                        helperText:
-                            'Your llama.cpp server, e.g. '
-                            'http://127.0.0.1:8080',
-                      ),
-                      onTapOutside: (_) => _saveCredential(),
+                  if (proxy.isUsable) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.lan_outlined, size: 14, color: colors.primary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Requests go through ${proxy.authority}. Change it '
+                            'in Settings \u{2192} Network.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _baseUrl,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: _provider.requiresBaseUrl
+                          ? 'Server URL'
+                          : 'Endpoint (optional)',
+                      helperText: _provider.baseUrlHelperText,
+                      helperMaxLines: 3,
+                    ),
+                    onTapOutside: (_) => _saveCredential(),
+                    onSubmitted: (_) => _saveCredential(),
+                  ),
+                  if (_provider.alternateEndpoints.length > 1) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final entry
+                            in _provider.alternateEndpoints.entries)
+                          ActionChip(
+                            label: Text(
+                              entry.key,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                            onPressed: () {
+                              setState(() => _baseUrl.text = entry.value);
+                              _saveCredential();
+                            },
+                          ),
+                      ],
                     ),
                   ],
                   const SizedBox(height: 12),

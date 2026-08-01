@@ -9,6 +9,7 @@ import 'package:tera/src/data/lore_store.dart';
 import 'package:tera/src/data/message_store.dart';
 import 'package:tera/src/data/partner_store.dart';
 import 'package:tera/src/data/profile_store.dart';
+import 'package:tera/src/data/proxy_store.dart';
 import 'package:tera/src/data/relationship_type_store.dart';
 import 'package:tera/src/data/world_store.dart';
 import 'package:tera/src/data/ai_credential_store.dart';
@@ -19,6 +20,7 @@ import 'package:tera/src/models/user_profile.dart';
 import 'package:tera/src/pages/onboarding/you_page.dart';
 import 'package:tera/src/partner_providers.dart';
 import 'package:tera/src/providers.dart';
+import 'package:tera/src/proxy_providers.dart';
 import 'package:tera/src/world_providers.dart';
 
 Widget buildApp(
@@ -27,6 +29,8 @@ Widget buildApp(
   GalleryStore? galleryStore,
   LoreStore? loreStore,
   WorldStore? worldStore,
+  GalleryFolderStore? galleryFolderStore,
+  ProxyStore? proxyStore,
 ]) {
   return ProviderScope(
     overrides: [
@@ -48,6 +52,12 @@ Widget buildApp(
       messageStoreProvider.overrideWithValue(InMemoryMessageStore()),
       autoReplyStoreProvider.overrideWithValue(InMemoryAutoReplyStore()),
       aiCredentialStoreProvider.overrideWithValue(InMemoryAiCredentialStore()),
+      galleryFolderStoreProvider.overrideWithValue(
+        galleryFolderStore ?? InMemoryGalleryFolderStore(),
+      ),
+      proxyStoreProvider.overrideWithValue(
+        proxyStore ?? InMemoryProxyStore(),
+      ),
     ],
     child: const TeraApp(),
   );

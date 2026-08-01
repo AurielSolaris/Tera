@@ -10,6 +10,7 @@ import 'pages/journey/partner_journey_page.dart';
 import 'pages/lore/lore_detail_page.dart';
 import 'pages/lore/lore_form_page.dart';
 import 'pages/lore/lore_hub_page.dart';
+import 'pages/lore/lore_import_page.dart';
 import 'pages/message/conversation_list_page.dart';
 import 'pages/message/conversation_settings_page.dart';
 import 'pages/message/conversation_thread_page.dart';
@@ -18,6 +19,7 @@ import 'pages/partner/partner_form_page.dart';
 import 'pages/partner/partner_gallery_page.dart';
 import 'pages/partner/partner_hub_page.dart';
 import 'pages/partner/partner_profile_page.dart';
+import 'pages/settings/proxy_page.dart';
 import 'pages/world/world_detail_page.dart';
 import 'pages/world/world_form_page.dart';
 import 'pages/world/world_hub_page.dart';
@@ -111,6 +113,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const JourneyHubPage(),
       ),
       GoRoute(
+        path: '/settings/proxy',
+        builder: (context, state) => const ProxyPage(),
+      ),
+      GoRoute(
         path: '/partner/new',
         builder: (context, state) => PartnerFormPage(
           baseId: int.tryParse(state.uri.queryParameters['baseId'] ?? ''),
@@ -195,6 +201,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => LoreFormPage(
           partnerId: int.tryParse(state.uri.queryParameters['partnerId'] ?? ''),
         ),
+      ),
+      GoRoute(
+        path: '/lore/import',
+        builder: (context, state) => const LoreImportPage(),
       ),
       GoRoute(
         path: '/lore/:id',

@@ -21,6 +21,11 @@ class Lore {
 
   List<String> tags = [];
   bool isPinned = false;
+
+  /// Name of the PDF or Markdown file this entry was imported from. Null on
+  /// everything written by hand.
+  String? sourceFile;
+
   DateTime createdAt = DateTime.now();
   DateTime updatedAt = DateTime.now();
 }

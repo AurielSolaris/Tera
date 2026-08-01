@@ -1,7 +1,7 @@
 name: tera
 description: "A private, offline-first companion app for fictional partners, worlds, and lore."
 publish_to: 'none'
-version: 0.2.0-beta+2
+version: 0.3.0-beta+3
 
 environment:
   sdk: ^3.12.2

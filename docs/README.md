@@ -20,9 +20,13 @@ Legacy planning/spec files were moved from the repository root into
 | [features/journey.md](features/journey.md) | Days together, month and milestone badges |
 | [features/worlds.md](features/worlds.md) | World Hub, linking integrity |
 | [features/lore.md](features/lore.md) | Lore entries, scopes, bullet composer |
+| [features/lore-import.md](features/lore-import.md) | Markdown/PDF ingestion, Markdown→Delta rendering, splitting |
+| [features/gallery.md](features/gallery.md) | Per-partner gallery: folders, tags, search |
 | [features/messaging.md](features/messaging.md) | Conversations: Manual mode, saved replies, BYOK AI |
+| [features/proxy.md](features/proxy.md) | Outbound HTTP proxy for AI requests |
 | [features/alarms.md](features/alarms.md) | Partner alarms, ring screen, platform trigger layers |
 | [features/backup.md](features/backup.md) | `.trbz` export/import and the database swap |
+| [testing.md](testing.md) | What the test suite covers |
 | [design/design-system.md](design/design-system.md) | Tokens, components, motion |
 | [design/colors.md](design/colors.md) | Rose Quartz & Sapphire Mist palettes |
 | [design/ui-guidelines.md](design/ui-guidelines.md) | House rules: no placeholders, no guilt, empty states |

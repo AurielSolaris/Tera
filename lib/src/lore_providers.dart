@@ -65,6 +65,7 @@ class LoresNotifier extends Notifier<List<Lore>> {
       ..chronologicalOrder = source.chronologicalOrder
       ..tags = List.of(source.tags)
       ..isPinned = false
+      ..sourceFile = source.sourceFile
       ..createdAt = DateTime.now();
     save(copy);
     return copy;
