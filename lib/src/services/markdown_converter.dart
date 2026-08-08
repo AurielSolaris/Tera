@@ -11,7 +11,13 @@
 /// breaks, and the usual inline run of emphasis, code, strikethrough, links,
 /// and images. Anything it doesn't recognise survives as plain text rather
 /// than being dropped.
+///
+/// The reverse direction lives at the bottom of this file: [deltaToMarkdown],
+/// which is what lets a partner leave for an app that stores prose as
+/// Markdown.
 library;
+
+import 'dart:convert';
 
 /// Quill supports three heading levels; deeper Markdown headings land on H3
 /// and keep their weight through bold.
@@ -576,3 +582,206 @@ int deltaWordCount(List<DeltaOp> ops) => ops
     .split(RegExp(r'\s+'))
     .where((word) => word.isNotEmpty)
     .length;
+
+// ── Delta → Markdown ──────────────────────────────────────────────────────
+//
+// The way back out. Everything Tera writes lives in a Delta, and every app it
+// hands characters to stores prose as Markdown, so a partner cannot leave
+// without this. It is the mirror of [markdownToDelta] and covers the same
+// subset: headings, both list kinds with their nesting, quotes, code blocks,
+// and the inline run of bold / italic / strike / code / link.
+//
+// Text is emitted unescaped. The parsers on the receiving side treat an
+// unmatched marker as a literal character — a lone `*` stays a lone `*` — so
+// escaping every asterisk in someone's prose would add noise to defend
+// against a problem that does not arise.
+
+/// One rendered line, tagged with the block it belongs to so the serializer
+/// knows where blank lines go and which runs to fence.
+class _MdLine {
+  const _MdLine(this.kind, this.text, {this.indent = 0});
+
+  /// `p`, `h1`–`h3`, `ul`, `ol`, `quote`, or `code`.
+  final String kind;
+  final String text;
+  final int indent;
+}
+
+/// Renders Quill Delta [ops] as Markdown.
+String deltaToMarkdown(List<DeltaOp> ops) {
+  final lines = <_MdLine>[];
+  final buffer = StringBuffer();
+
+  void emit(Map<String, dynamic>? block) {
+    final text = buffer.toString();
+    buffer.clear();
+
+    final header = (block?['header'] as num?)?.toInt();
+    final list = block?['list'] as String?;
+    final indent = (block?['indent'] as num?)?.toInt() ?? 0;
+
+    if (block?['code-block'] == true) {
+      lines.add(_MdLine('code', text));
+      return;
+    }
+    if (header != null && header >= 1 && text.trim().isNotEmpty) {
+      lines.add(_MdLine('h${header.clamp(1, _maxHeaderLevel)}', text.trim()));
+      return;
+    }
+    if (list != null) {
+      lines.add(
+        _MdLine(list == 'ordered' ? 'ol' : 'ul', text.trim(), indent: indent),
+      );
+      return;
+    }
+    if (block?['blockquote'] == true) {
+      lines.add(_MdLine('quote', text.trim()));
+      return;
+    }
+    // A blank paragraph is just spacing in the editor; the serializer puts
+    // its own blank lines in, so carrying these through would double them.
+    if (text.trim().isEmpty) return;
+    lines.add(_MdLine('p', text.trim()));
+  }
+
+  for (final op in ops) {
+    final insert = op['insert'];
+    // Embeds (images, videos) have no Markdown to become and no bytes we
+    // could carry in a text field. They are dropped rather than left as a
+    // dangling reference to something the other app cannot resolve.
+    if (insert is! String) continue;
+
+    final attributes = op['attributes'] as Map<String, dynamic>?;
+    var text = insert;
+    while (true) {
+      final newline = text.indexOf('\n');
+      if (newline < 0) {
+        buffer.write(_inlineMarkdown(text, attributes));
+        break;
+      }
+      buffer.write(_inlineMarkdown(text.substring(0, newline), attributes));
+      // In a Delta the block attributes ride on the newline that closes the
+      // line, which is the op we are standing on right now.
+      emit(attributes);
+      text = text.substring(newline + 1);
+    }
+  }
+  if (buffer.isNotEmpty) emit(null);
+
+  return _serializeLines(lines);
+}
+
+/// Joins rendered lines, fencing code runs and spacing blocks apart.
+String _serializeLines(List<_MdLine> lines) {
+  final out = <String>[];
+  var index = 0;
+
+  while (index < lines.length) {
+    final line = lines[index];
+
+    if (line.kind == 'code') {
+      if (out.isNotEmpty) out.add('');
+      out.add('```');
+      while (index < lines.length && lines[index].kind == 'code') {
+        out.add(lines[index].text);
+        index++;
+      }
+      out.add('```');
+      continue;
+    }
+
+    final previous = out.isEmpty ? null : lines[index - 1];
+    final needsGap =
+        previous != null &&
+        // Consecutive items of the same list stay tight; everything else —
+        // including one paragraph after another — gets a blank line, which
+        // is what makes the result parse as separate blocks.
+        !(previous.kind == line.kind &&
+            (line.kind == 'ul' || line.kind == 'ol' || line.kind == 'quote'));
+    if (needsGap) out.add('');
+
+    out.add(switch (line.kind) {
+      'h1' => '# ${line.text}',
+      'h2' => '## ${line.text}',
+      'h3' => '### ${line.text}',
+      'quote' => '> ${line.text}',
+      'ul' => '${'  ' * line.indent}- ${line.text}',
+      'ol' => '${'  ' * line.indent}1. ${line.text}',
+      _ => line.text,
+    });
+    index++;
+  }
+
+  return out.join('\n').trim();
+}
+
+/// Wraps [text] in the Markdown for its inline [attributes].
+String _inlineMarkdown(String text, Map<String, dynamic>? attributes) {
+  if (text.isEmpty) return '';
+  if (attributes == null || attributes.isEmpty) return text;
+
+  // Emphasis around whitespace alone produces markers that no parser will
+  // close (`** **`), so a spacer run is passed through bare.
+  if (text.trim().isEmpty) return text;
+
+  // Leading and trailing spaces have to sit outside the markers for the same
+  // reason: `** bold **` is not bold in any parser.
+  final leading = text.substring(0, text.length - text.trimLeft().length);
+  final trailing = text.substring(text.trimRight().length);
+  var body = text.trim();
+
+  if (attributes['code'] == true) {
+    // Code spans win outright: Markdown gives no meaning to emphasis inside
+    // one, so wrapping further would only add literal asterisks.
+    return '$leading`$body`$trailing';
+  }
+
+  final bold = attributes['bold'] == true;
+  final italic = attributes['italic'] == true;
+  if (bold && italic) {
+    body = '***$body***';
+  } else if (bold) {
+    body = '**$body**';
+  } else if (italic) {
+    body = '*$body*';
+  }
+  if (attributes['strike'] == true) body = '~~$body~~';
+
+  final link = attributes['link'];
+  if (link is String && link.isNotEmpty) body = '[$body]($link)';
+
+  return '$leading$body$trailing';
+}
+
+/// Reads a stored partner or lore body as Markdown.
+///
+/// The field holds Delta JSON, but a value written before the rich editor —
+/// or hand-edited — can be plain text. Anything that does not decode as a
+/// Delta is treated as prose rather than thrown away.
+String storedBodyToMarkdown(String stored) {
+  final trimmed = stored.trim();
+  if (trimmed.isEmpty) return '';
+  try {
+    final decoded = jsonDecode(trimmed);
+    if (decoded is List) {
+      return deltaToMarkdown([
+        for (final op in decoded)
+          if (op is Map<String, dynamic>) op,
+      ]);
+    }
+    // Quill also serializes as `{"ops": [...]}` in some versions.
+    if (decoded is Map && decoded['ops'] is List) {
+      return deltaToMarkdown([
+        for (final op in decoded['ops'] as List)
+          if (op is Map<String, dynamic>) op,
+      ]);
+    }
+  } on FormatException {
+    // Not JSON at all — it is what someone typed.
+  }
+  return trimmed;
+}
+
+/// Wraps Markdown [source] as a stored Delta JSON string, ready to persist.
+String markdownToStoredBody(String source) =>
+    jsonEncode(markdownToDelta(source));

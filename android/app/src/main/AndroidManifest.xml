@@ -42,6 +42,138 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+
+            <!-- Tera backup — three filters, each covering a case the others
+                 miss. Redundant on purpose: file managers disagree wildly
+                 about what they put in an ACTION_VIEW intent. -->
+
+            <!-- 1. No type at all. A filter that names a mimeType only
+                 matches an intent that CARRIES one, so without this a manager
+                 that sends a bare URI resolves to nothing.
+                 The four patterns are for names containing dots: Android's
+                 glob has no way to say "one or more" of a group. -->
+            <intent-filter android:label="Tera backup">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\.trbz" />
+                <data android:pathPattern=".*\..*\.trbz" />
+                <data android:pathPattern=".*\..*\..*\.trbz" />
+                <data android:pathPattern=".*\..*\..*\..*\.trbz" />
+            </intent-filter>
+
+            <!-- 2. Some type, guessed by the sender. octet-stream is what
+                 most managers land on for an extension they don't know;
+                 */* catches the ones that guess differently. -->
+            <intent-filter android:label="Tera backup">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\.trbz" />
+                <data android:pathPattern=".*\..*\.trbz" />
+                <data android:pathPattern=".*\..*\..*\.trbz" />
+                <data android:pathPattern=".*\..*\..*\..*\.trbz" />
+            </intent-filter>
+
+            <!-- 3. The type said outright, with no path constraint. This is
+                 the one that works when the URI hides the file name — a
+                 content:// document id has no ".trbz" in it for a
+                 pathPattern to match, so the type is the only identity
+                 left. -->
+            <intent-filter android:label="Tera backup">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.auriel.trbz" />
+            </intent-filter>
+
+            <!-- Character pack — three filters, each covering a case the others
+                 miss. Redundant on purpose: file managers disagree wildly
+                 about what they put in an ACTION_VIEW intent. -->
+
+            <!-- 1. No type at all. A filter that names a mimeType only
+                 matches an intent that CARRIES one, so without this a manager
+                 that sends a bare URI resolves to nothing.
+                 The four patterns are for names containing dots: Android's
+                 glob has no way to say "one or more" of a group. -->
+            <intent-filter android:label="Character pack">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\.dexpack" />
+                <data android:pathPattern=".*\..*\.dexpack" />
+                <data android:pathPattern=".*\..*\..*\.dexpack" />
+                <data android:pathPattern=".*\..*\..*\..*\.dexpack" />
+            </intent-filter>
+
+            <!-- 2. Some type, guessed by the sender. octet-stream is what
+                 most managers land on for an extension they don't know;
+                 */* catches the ones that guess differently. -->
+            <intent-filter android:label="Character pack">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\.dexpack" />
+                <data android:pathPattern=".*\..*\.dexpack" />
+                <data android:pathPattern=".*\..*\..*\.dexpack" />
+                <data android:pathPattern=".*\..*\..*\..*\.dexpack" />
+            </intent-filter>
+
+            <!-- 3. The type said outright, with no path constraint. This is
+                 the one that works when the URI hides the file name — a
+                 content:// document id has no ".dexpack" in it for a
+                 pathPattern to match, so the type is the only identity
+                 left. -->
+            <intent-filter android:label="Character pack">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.auriel.dexpack" />
+            </intent-filter>
+
+            <!-- Tera backup arriving from another app's share sheet. ACTION_SEND
+                 carries no path to match on, so the vendor type is the whole
+                 identity — which is why the exporters set it explicitly
+                 rather than shipping these out as a generic zip. Only the
+                 exact type is claimed, so this never turns the app into a
+                 share target for unrelated files. -->
+            <intent-filter android:label="Tera backup">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.auriel.trbz" />
+            </intent-filter>
+
+            <!-- Character pack arriving from another app's share sheet. ACTION_SEND
+                 carries no path to match on, so the vendor type is the whole
+                 identity — which is why the exporters set it explicitly
+                 rather than shipping these out as a generic zip. Only the
+                 exact type is claimed, so this never turns the app into a
+                 share target for unrelated files. -->
+            <intent-filter android:label="Character pack">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.auriel.dexpack" />
+            </intent-filter>
         </activity>
 
         <!-- flutter_local_notifications: fires scheduled notifications and

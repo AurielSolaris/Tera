@@ -44,5 +44,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Claude Code local settings
+# Editor/tool local settings and draft release text — local only.
 .claude/
+commit-msg.txt

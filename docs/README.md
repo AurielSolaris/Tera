@@ -26,6 +26,7 @@ Legacy planning/spec files were moved from the repository root into
 | [features/proxy.md](features/proxy.md) | Outbound HTTP proxy for AI requests |
 | [features/alarms.md](features/alarms.md) | Partner alarms, ring screen, platform trigger layers |
 | [features/backup.md](features/backup.md) | `.trbz` export/import and the database swap |
+| [features/character-transfer.md](features/character-transfer.md) | `.dexpack` interchange, additive import, file associations |
 | [testing.md](testing.md) | What the test suite covers |
 | [design/design-system.md](design/design-system.md) | Tokens, components, motion |
 | [design/colors.md](design/colors.md) | Rose Quartz & Sapphire Mist palettes |

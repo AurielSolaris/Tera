@@ -771,3 +771,108 @@ State of the world: version 0.3.0-beta, 208 tests green,
 analyzer silent. The doors open both ways now, and there are
 drawers to put things in.
 =============================================================
+
+-------------------------------------------------------------
+ DEVLOG #14 — 2026-08-09 — "A file that three apps can read"
+-------------------------------------------------------------
+Characters can leave now, and come back, and arrive from
+somewhere else entirely. Settings -> Characters -> Transfer.
+
+THE FORMAT. A .dexpack is a zip of plain JSON: manifest.json,
+entries.json, and an images/ directory with at most one picture
+per character. Deliberately NOT a database, which is the whole
+point — a .trbz is Tera talking to itself and restoring one
+means adopting it wholesale. That is right for a backup and
+wrong for handing three characters to a different app that
+models a character differently and disagrees about which
+fields exist at all.
+Both formats stay. .trbz is still the backup, still replaces
+everything, still unchanged. .dexpack is the door to other
+apps and only ever ADDS.
+Nothing in the manifest names the app that wrote it. Every app
+that reads this format has its own name and its own audience,
+and a manifest announcing its origin would put one app's name
+on another's screen the first time a file's details got shown
+to somebody.
+
+ADDITIVE, WHICH IS THE INTERESTING HALF. Other character apps
+track things Tera has no column for — an element type, most
+often. The easy thing is to drop them at the door. Instead
+they are appended to the partner's description as a short
+labelled list under a rule:
+
+    - **Element:** fire
+    - **Pronouns:** she/her
+
+Readable, searchable, editable, and yours. This extends to
+fields a FUTURE version of the format might add: any top-level
+key the reader doesn't recognise is captured and lands in the
+description with everything else, rather than being quietly
+skipped on the way past. Additive means additive.
+The other end of the exchange is reductive by design and drops
+what it cannot hold, so a round trip out and back is not
+lossless. That is the intended behaviour of the pair, not a
+bug waiting to be fixed.
+
+THE GALLERY STAYS. Only a partner's avatar travels. A gallery
+is a body of work in its own right and belongs here; the apps
+on the other end hold one picture per character and have
+nowhere to put the rest. Conversations, alarms, and the
+relationship stay too — a pack has no opinion about any of
+them, so it doesn't get to clear them on an update either.
+
+IMPORTING NEVER OVERWRITES BY ACCIDENT. Partners are matched
+by name, case-insensitively, because a name is what a person
+recognises and an id is local to whichever app assigned it.
+Anything unrecognised lands silently. Anything that collides
+stops and asks — skip, update, or file it alongside — and
+defaults to Skip, the only choice that cannot lose something
+you already had.
+
+DELTA -> MARKDOWN. Everything Tera writes lives in a Quill
+Delta and every app on the other side stores prose as
+Markdown, so a partner could not leave without the converter
+that had been missing since the lore importer landed going one
+way only. Headings, both list kinds with their nesting,
+quotes, fenced code, and the inline run of bold / italic /
+strike / code / link. Text goes out unescaped on purpose: the
+parsers on the receiving side treat an unmatched marker as a
+literal character, so escaping every asterisk in someone's
+prose would add noise to defend against a problem that does
+not arise.
+
+FILE ASSOCIATIONS. Tap a .trbz or a .dexpack in the file
+manager and Tera opens holding it. The intent's content:// URI
+is copied into the cache on the Android side and handed to
+Dart as a path, because a content URI is not a file and Dart
+cannot read one. Handled on cold start and on resume.
+
+A NEW PACKAGE NAME, AND AN HONEST NOTE ABOUT IT. The app id
+moved from app.tera.auriel to app.auriel.tera so it matches
+its siblings. Android identifies an installed app by that
+string and nothing else, and there is no supported way to
+change it in place -- no manifest entry, no upgrade path, no
+flag. So 0.4.0 installs BESIDE an older Tera instead of over
+it, with its own data directory and no way to reach the old
+one's.
+The migration is a .trbz: export from the old app, import
+here, uninstall the old. That is spelled out in the README, in
+the what's-new popup, and here, rather than left for somebody
+to discover when their partners are missing. Tera is in beta
+and this is the sort of thing beta means; the identity is
+settled now and future releases update normally.
+
+AN ICON, FINALLY. Two flowers grown into each other on a
+crossing pair of stems -- one cool blue-to-purple, one warm
+yellow-to-red, on deep twilight plum. The blooms are woven
+rather than parked side by side: each passes both over and
+under the other, done purely with draw order and no clipping.
+VectorDrawable paths, so it is sharp at every launcher density
+with no PNGs at any size, plus a monochrome layer for Android
+13+ themed icons. The "Icon Wanted" section of the README is
+retired.
+
+State of the world: version 0.4.0-beta. The doors open in
+three directions now, nothing gets dropped on the way through,
+and the app has a face.
+=============================================================

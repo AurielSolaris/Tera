@@ -19,6 +19,7 @@ import 'pages/partner/partner_form_page.dart';
 import 'pages/partner/partner_gallery_page.dart';
 import 'pages/partner/partner_hub_page.dart';
 import 'pages/partner/partner_profile_page.dart';
+import 'pages/settings/character_transfer_page.dart';
 import 'pages/settings/proxy_page.dart';
 import 'pages/world/world_detail_page.dart';
 import 'pages/world/world_form_page.dart';
@@ -115,6 +116,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings/proxy',
         builder: (context, state) => const ProxyPage(),
+      ),
+      GoRoute(
+        path: '/settings/transfer',
+        // `file` is set when a document was opened from outside the app; the
+        // page reads it and goes straight to the review step.
+        builder: (context, state) => CharacterTransferPage(
+          initialFilePath: state.uri.queryParameters['file'],
+        ),
       ),
       GoRoute(
         path: '/partner/new',

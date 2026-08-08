@@ -20,6 +20,7 @@ import '../models/user_profile.dart';
 import '../partner_providers.dart';
 import '../providers.dart';
 import '../proxy_providers.dart';
+import '../services/incoming_file_service.dart';
 import '../services/notification_service.dart';
 import '../theme/tera_theme.dart';
 import '../widgets/alarm_widgets.dart';
@@ -40,10 +41,48 @@ class _ReleaseNotesShownNotifier extends Notifier<bool> {
 }
 
 /// Shell around the five bottom-nav branches. No popups, no guilt.
-class DashboardShell extends ConsumerWidget {
+class DashboardShell extends ConsumerStatefulWidget {
   const DashboardShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
+
+  @override
+  ConsumerState<DashboardShell> createState() => _DashboardShellState();
+}
+
+class _DashboardShellState extends ConsumerState<DashboardShell> {
+  @override
+  void initState() {
+    super.initState();
+    // A file tapped in the file manager is waiting by the time the first
+    // frame runs; one tapped while Tera is already open arrives as a nudge.
+    IncomingFileService.listen(_handleIncomingFile);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handleIncomingFile());
+  }
+
+  @override
+  void dispose() {
+    IncomingFileService.stopListening();
+    super.dispose();
+  }
+
+  /// Routes a file opened from outside to whichever door it belongs at.
+  Future<void> _handleIncomingFile() async {
+    final path = await IncomingFileService.take();
+    if (path == null || !mounted) return;
+
+    switch (IncomingFileService.kindOf(path)) {
+      case IncomingFileKind.backup:
+        await _restoreBackupFromPath(context, ref, path);
+      case IncomingFileKind.characterPack:
+        if (!mounted) return;
+        // The transfer page owns the review step, so it reads the file and
+        // shows what is in it rather than importing behind your back.
+        GoRouter.of(context).push(
+          '/settings/transfer?file=${Uri.encodeQueryComponent(path)}',
+        );
+    }
+  }
 
   void _openSettings(BuildContext context) {
     showModalBottomSheet<void>(
@@ -123,7 +162,7 @@ class DashboardShell extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final unread = ref.watch(totalUnreadProvider);
     _maybeShowReleaseNotes(context, ref);
     return Scaffold(
@@ -142,11 +181,14 @@ class DashboardShell extends ConsumerWidget {
           ),
         ],
       ),
-      body: shell,
+      body: widget.shell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
+        selectedIndex: widget.shell.currentIndex,
         onDestinationSelected: (index) =>
-            shell.goBranch(index, initialLocation: index == shell.currentIndex),
+            widget.shell.goBranch(
+              index,
+              initialLocation: index == widget.shell.currentIndex,
+            ),
         destinations: [
           const NavigationDestination(
             icon: Icon(Icons.cottage_outlined),
@@ -1241,6 +1283,45 @@ class _SettingsSheet extends ConsumerWidget {
                 Divider(color: colors.border),
                 const SizedBox(height: 20),
                 Text(
+                  'Characters',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.swap_horiz_outlined,
+                      color: colors.primary,
+                    ),
+                    title: Text(
+                      'Transfer',
+                      style: TextStyle(fontSize: 14, color: colors.text),
+                    ),
+                    subtitle: Text(
+                      'Send partners to another character app, or bring '
+                      'some in.',
+                      style: TextStyle(fontSize: 12, color: colors.textMuted),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      // Grab the router before the sheet's context is torn
+                      // down by the pop.
+                      final router = GoRouter.of(context);
+                      Navigator.of(context).pop();
+                      router.push('/settings/transfer');
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Divider(color: colors.border),
+                const SizedBox(height: 20),
+                Text(
                   'Backup & Restore',
                   style: TextStyle(
                     fontSize: 17,
@@ -1308,10 +1389,10 @@ class _SettingsSheet extends ConsumerWidget {
         await File(outPath).writeAsBytes(bytes, flush: true);
       }
       if (!context.mounted) return;
-      _toast(messenger, context, 'Backup saved.', success: true);
+      _teraToast(messenger, context, 'Backup saved.', success: true);
     } catch (e) {
       if (!context.mounted) return;
-      _toast(messenger, context, 'Export failed: $e');
+      _teraToast(messenger, context, 'Export failed: $e');
     }
   }
 
@@ -1331,7 +1412,7 @@ class _SettingsSheet extends ConsumerWidget {
           (file.path != null ? await File(file.path!).readAsBytes() : null);
       if (bytes == null) {
         if (!context.mounted) return;
-        _toast(messenger, context, 'Could not read that file.');
+        _teraToast(messenger, context, 'Could not read that file.');
         return;
       }
 
@@ -1346,82 +1427,117 @@ class _SettingsSheet extends ConsumerWidget {
       reloadAfterImport(ref);
       if (!context.mounted) return;
       Navigator.of(context).pop(); // close the settings sheet
-      _toast(messenger, context, 'Backup restored.', success: true);
+      _teraToast(messenger, context, 'Backup restored.', success: true);
     } on FormatException catch (e) {
       if (!context.mounted) return;
-      _toast(messenger, context, e.message);
+      _teraToast(messenger, context, e.message);
     } catch (e) {
       if (!context.mounted) return;
-      _toast(messenger, context, 'Import failed: $e');
+      _teraToast(messenger, context, 'Import failed: $e');
     }
   }
 
-  Future<bool?> _confirmRestore(BuildContext context, BackupManifest manifest) {
-    final colors = Theme.of(context).extension<TeraColors>()!;
-    final summary = manifest.counts.entries
-        .where((e) => e.value > 0)
-        .map((e) => '${e.value} ${e.key}')
-        .join(', ');
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Restore this backup?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              summary.isEmpty ? 'An empty backup.' : 'Contains: $summary.',
-              style: TextStyle(color: colors.text),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Saved ${formatAnniversary(manifest.createdAt, withYear: true)} '
-              'by Tera ${manifest.appVersion}.',
-              style: TextStyle(fontSize: 12, color: colors.textMuted),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'This replaces everything currently in the app. This cannot be '
-              'undone.',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colors.text,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+}
+
+Future<bool?> _confirmRestore(BuildContext context, BackupManifest manifest) {
+  final colors = Theme.of(context).extension<TeraColors>()!;
+  final summary = manifest.counts.entries
+      .where((e) => e.value > 0)
+      .map((e) => '${e.value} ${e.key}')
+      .join(', ');
+  return showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Restore this backup?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            summary.isEmpty ? 'An empty backup.' : 'Contains: $summary.',
+            style: TextStyle(color: colors.text),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Restore'),
+          const SizedBox(height: 8),
+          Text(
+            'Saved ${formatAnniversary(manifest.createdAt, withYear: true)} '
+            'by Tera ${manifest.appVersion}.',
+            style: TextStyle(fontSize: 12, color: colors.textMuted),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'This replaces everything currently in the app. This cannot be '
+            'undone.',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: colors.text,
+            ),
           ),
         ],
       ),
-    );
-  }
-
-  void _toast(
-    ScaffoldMessengerState messenger,
-    BuildContext context,
-    String message, {
-    bool success = false,
-  }) {
-    final colors = Theme.of(context).extension<TeraColors>()!;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 3),
-          backgroundColor: success ? colors.success : null,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Cancel'),
         ),
-      );
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Restore'),
+        ),
+      ],
+    ),
+  );
+}
+
+void _teraToast(
+  ScaffoldMessengerState messenger,
+  BuildContext context,
+  String message, {
+  bool success = false,
+}) {
+  final colors = Theme.of(context).extension<TeraColors>()!;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+        backgroundColor: success ? colors.success : null,
+      ),
+    );
+}
+
+/// Restores a `.trbz` that arrived from outside the app — tapped in a file
+/// manager rather than chosen through the picker.
+///
+/// Same confirmation as the settings sheet's own import: a backup replaces
+/// everything, so it never happens because of a single tap somewhere else.
+Future<void> _restoreBackupFromPath(
+  BuildContext context,
+  WidgetRef ref,
+  String path,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final bytes = await File(path).readAsBytes();
+    final service = ref.read(backupServiceProvider);
+    final manifest = service.inspect(bytes); // throws if this isn't ours
+
+    if (!context.mounted) return;
+    final confirmed = await _confirmRestore(context, manifest);
+    if (confirmed != true) return;
+
+    await service.importArchive(bytes);
+    reloadAfterImport(ref);
+    if (!context.mounted) return;
+    _teraToast(messenger, context, 'Backup restored.', success: true);
+  } on FormatException catch (e) {
+    if (!context.mounted) return;
+    _teraToast(messenger, context, e.message);
+  } catch (e) {
+    if (!context.mounted) return;
+    _teraToast(messenger, context, 'Restore failed: $e');
   }
 }
+
 

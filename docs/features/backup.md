@@ -1,7 +1,8 @@
 # Backup & Restore
 
 Settings → **Backup & Restore** exports everything to a single `.trbz` file, or
-restores from one. Because all of Tera lives in one SQLite database, a backup
+restores from one. This is the whole-app door; to move individual characters to
+or from another app, see [character-transfer.md](character-transfer.md). Because all of Tera lives in one SQLite database, a backup
 is a snapshot of that database plus a small manifest — no per-table
 serialization.
 

@@ -1,4 +1,8 @@
-# Tera
+<p align="center">
+  <img src="assets/icon.svg" width="120" alt="Tera icon: two flowers grown into each other, one cool and one warm, on crossing stems">
+</p>
+
+<h1 align="center">Tera</h1>
 
 > Tera (Hindi: तेरा) means "yours" and is also the number 13.
 
@@ -21,6 +25,7 @@ Tera helps you keep a personal constellation of partners, worlds, and lore:
 - world and lore hubs with links that preserve referential integrity
 - local gallery images stored losslessly as PNG
 - backup and restore everything to a single `.trbz` file
+- move characters to and from other character apps with a `.dexpack`
 
 The app is designed around three house rules:
 
@@ -116,15 +121,63 @@ The app is designed around three house rules:
 
 Screenshots are planned for the first public beta release assets.
 
-## Icon Wanted
+## Icon
 
-Tera has no icon or logo yet — no final design has been determined, and the
-app currently ships with the stock Flutter launcher icon. If you'd like to
-contribute an icon or logo design, submissions are very welcome:
-[open an issue](https://github.com/AurielSolaris/Tera/issues) with your
-artwork. For reference, the app's visual language is soft
-pastels (see [docs/design/colors.md](docs/design/colors.md)) and its themes
-are Rose Quartz 🌸 and Sapphire Mist 💠.
+Two flowers grown into each other on a crossing pair of stems — one in a cool
+blue-to-purple, one in a warm yellow-to-red, against deep twilight plum. The
+two blooms are woven rather than side by side: each one passes both over and
+under the other, which is done purely with draw order and no clipping.
+
+It is written as Android `VectorDrawable` paths, so it is sharp at every
+launcher density with no PNGs involved, and it ships a `monochrome` layer for
+Android 13+ themed icons. See
+`android/app/src/main/res/drawable/ic_launcher_*.xml`.
+
+## Moving characters between apps
+
+Settings → **Characters → Transfer** writes a `.dexpack`, a small archive that
+other character apps can read, and reads theirs.
+
+This is not a backup. A `.trbz` is the whole of Tera and restoring one
+replaces everything; a `.dexpack` carries characters, and importing one only
+ever **adds** to your roster. Both formats stay, and they do different jobs.
+
+Inside, a `.dexpack` is a zip of plain JSON — a manifest, an `entries.json`,
+and an `images/` directory with at most one picture per character. Nothing in
+it names the app that wrote it.
+
+**Nothing an incoming file carries is thrown away.** Other apps track things
+Tera has no column for — an element type, most often. Rather than drop them,
+they are appended to the partner's description as a short labelled list:
+
+```
+- **Element:** fire
+- **Pronouns:** she/her
+```
+
+The same is true of a field invented by a future version of the format: any
+key this version doesn't recognise is captured and lands there too, rather
+than being skipped on the way past. The apps on the other end are reductive
+by design and drop what they cannot hold, so a round trip out and back is not
+lossless — that is the intended behaviour of the pair.
+
+Only a partner's **avatar** travels. A gallery is a body of work in its own
+right and belongs here; the apps on the other end hold one picture per
+character and have nowhere to put the rest. Conversations, alarms, and the
+relationship stay too — a pack has no opinion about any of them, so it does
+not get to clear them on an update either.
+
+Partners are matched by name, case-insensitively, because a name is what a
+person recognises and an id is local to whichever app assigned it. Anything
+unrecognised lands quietly; anything that collides stops and asks — skip,
+update, or file it alongside — and defaults to **Skip**, the only choice that
+cannot lose something you already had.
+
+### Opening a file directly
+
+Tap a `.trbz` or a `.dexpack` in your file manager, or share one to Tera from
+another app, and it opens holding that file. A backup goes to the usual
+restore confirmation; a pack goes to the import review.
 
 ## Platform Support
 
@@ -143,6 +196,28 @@ work with you. [Open an issue](https://github.com/AurielSolaris/Tera/issues)
 and let's talk.
 
 ## Installation
+
+> ### Upgrading from 0.3.0 or earlier — please read
+>
+> **0.4.0 changes the application ID** from `app.tera.auriel` to
+> `app.auriel.tera`, so that it matches its sibling apps.
+>
+> Android identifies an installed app by that string and nothing else, and
+> there is no supported way to change it in place — no manifest entry, no
+> upgrade path, no flag. So 0.4.0 installs **beside** your existing Tera
+> rather than replacing it, with its own data directory and no access to the
+> old one's.
+>
+> To carry your data across:
+>
+> 1. Open your **old** Tera → Settings → Backup & Restore → **Export**, and
+>    save the `.trbz` somewhere you can find it.
+> 2. Install 0.4.0.
+> 3. Open it → Settings → Backup & Restore → **Import**, and pick that file.
+> 4. Once you have checked everything is there, uninstall the old app.
+>
+> This is a one-time break. Tera is in beta, the identity is settled now, and
+> future releases upgrade normally.
 
 ### Prerequisites
 
@@ -389,20 +464,21 @@ mobile lifecycle tradeoff documented in [docs/features/alarms.md](docs/features/
 
 ## License
 
-Tera is licensed under GNU Affero General Public License v3.0 only
-(AGPL-3.0-only).
+Copyright © 2026 Auriel Solaris.
 
-See [LICENSE](LICENSE).
+Tera is licensed under the **GNU Affero General Public License v3.0 only**
+(`AGPL-3.0-only`). See [LICENSE](LICENSE).
 
-## Licensing Roadmap
+**This is permanent.** Earlier versions of this README floated a move to a
+Business Source License after v1.0. That is off the table: Tera stays AGPL,
+for every release, indefinitely. An app that holds someone's private world has
+no business being one relicensing announcement away from becoming closed
+source, and anyone building on it deserves to know the ground will not shift
+under them.
 
-During the beta period and through the initial v1.0 release, Tera is licensed
-under the GNU AGPL v3.
-
-After v1.0, future releases may adopt a Business Source License (BUSL) with
-an automatic fallback to the AGPL after two years.
-
-Existing AGPL releases will remain AGPL.
+The AGPL is chosen over the GPL deliberately. Tera is offline by design, but
+if a future fork ever serves it over a network, section 13 means the people
+using that service can still get its source.
 
 ## Repository Policy
 
@@ -414,4 +490,8 @@ After v1.0:
 
 - Codeberg becomes the primary development repository.
 - GitHub receives delayed releases approximately two minor versions behind.
-- Older BUSL releases transition to AGPL after two years.
+
+## Contact
+
+[Open an issue](https://github.com/AurielSolaris/Tera/issues), or mail
+<debadityamalakar@gmail.com>.
