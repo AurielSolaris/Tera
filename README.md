@@ -27,7 +27,7 @@ A standalone SQLite snapshot also works. Use a self-contained snapshot so the fi
 - Repeating the same import skips partners already imported into that profile.
 - The original file keeps its full contents. Worlds, lore, alarms, messages, gallery images, and variant links remain there for future import support.
 
-The Android rewrite uses application ID `app.auriel.tera.compose`, so it can be installed alongside Flutter Tera. Each app instance has its own local database.
+During beta, the Android rewrite uses application ID `app.auriel.tera.compose` so it can be installed alongside the existing Flutter app. The two apps use separate local databases. The stable rewrite will use `app.auriel.tera`.
 
 ## Build and run
 
