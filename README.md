@@ -2,18 +2,18 @@
 
 Tera is a private, offline-first space for keeping profiles of fictional partners, found family, idols, and alternate selves, and for writing the lore that connects them. Tera (तेरा) means “yours” in Hindi and is also the number 13.
 
-This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.1.0 Beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
+This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.2.0-beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
 
 ## What you can do today
 
-- **Home.** See a time-of-day greeting and open the partner creation form.
+- **Home.** See a greeting and the one partner you choose to star. Starring another partner moves the Home spot to them.
 - **Partners.** Browse a two-column card grid with full-width photos, relationship labels, and About previews of up to 50 words. Open a partner to view or edit their profile. Choose from six built-in relationship types and add a custom display label, anniversary, and optional identity details. Deleting a partner requires confirmation.
-- **Lore.** Create, read, edit, pin, search by title or subtitle, and delete freestanding entries. Entries support paragraphs or bullets, with an optional subtitle and timeline date.
+- **Lore and worlds.** Create and manage worlds from Lore, link characters, and write lore that belongs to a world or stands on its own. Entries support paragraphs, bullets, and Markdown. Import Markdown, plain text, text-based PDF, and DOCX files.
 - **Profile.** View your personal details or edit them together. Add, replace, or remove your profile photo. Settings are available from the icon in the Profile header.
 - **Appearance.** Choose Rose Quartz or Sapphire Mist, Light or Dark mode, and Solid or Glassmorphism. Profile photos supply accent colors for portrait headers, rings, and detail panels. Tera adjusts those colors against the rendered backgrounds for readable text and controls. Headings use EB Garamond, and body text and controls use Open Sans. Both fonts are bundled for offline use.
 - **Import.** Bring over a profile and partner records from a Flutter Tera backup or standalone SQLite snapshot.
 
-World management, lore links and legacy lore import, alt-self management, the Journey tracker, alarms, gallery management, messaging, and full backup export are planned parts of the port.
+Legacy lore import from Flutter backups, alt-self management, the Journey tracker, alarms, gallery management, messaging, and full backup export are planned parts of the port.
 
 ## Import from Flutter Tera
 
@@ -28,6 +28,12 @@ A standalone SQLite snapshot also works. Use a self-contained snapshot so the fi
 - The original file keeps its full contents. Worlds, lore, alarms, messages, gallery images, and variant links remain there for future import support.
 
 During beta, the Android rewrite uses application ID `app.auriel.tera.compose` so it can be installed alongside the existing Flutter app. The two apps use separate local databases. The stable rewrite will use `app.auriel.tera`.
+
+## Worlds and document import
+
+Open **Lore → Create world** to name a world and optionally add a description and notes. Open the world to link existing partners, write lore, or import a document. Existing lore can be assigned to a world from its editor. Deleting a world releases its character and lore links while keeping the records themselves.
+
+The **Import document** action accepts Markdown, text, PDF, and DOCX files up to 20 MB. Review the imported title and choose a world before saving. Markdown can split at headings, and text-based PDFs can split into individual pages. PDF and DOCX import extract text. Markdown keeps the source formatting for rendering and editing.
 
 ## Build and run
 
@@ -105,3 +111,5 @@ Copyright © 2026 Auriel Solaris.
 The Kotlin and Compose rewrite is licensed under **BSD-3-Clause**. You may use, modify, and redistribute it, including in commercial projects. Preserve the copyright notice, conditions, and disclaimer in source redistributions and reproduce them in the materials that accompany binary redistributions. Permission is required to use the copyright holder’s or contributors’ names to endorse derived products. See [LICENSE](LICENSE).
 
 Previously published Flutter releases retain the license terms shipped with them. Third-party components retain their own licenses, including the SIL Open Font License notices for [EB Garamond](androidApp/src/main/resources/font-licenses/eb_garamond.txt) and [Open Sans](androidApp/src/main/resources/font-licenses/open_sans.txt).
+
+Document readers are provided by [CommonMark Java](https://github.com/commonmark/commonmark-java), [Apache PDFBox](https://pdfbox.apache.org/), and [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android).

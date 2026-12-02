@@ -59,6 +59,16 @@ internal class AndroidImportDatabase(
             statement.executeUpdateDelete() == 1
         }
 
+    override fun transaction(action: () -> Unit) {
+        database.beginTransaction()
+        try {
+            action()
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+    }
+
     override fun close() {
         if (ownsDatabase) database.close()
     }

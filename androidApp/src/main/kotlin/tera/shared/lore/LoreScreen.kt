@@ -24,11 +24,21 @@ import tera.EditIcon
 import tera.PartnerAction
 import tera.ProfileError
 import tera.ProfileField
+import tera.partners.PartnerStore
+import tera.worlds.World
+import tera.worlds.WorldScreen
+import tera.worlds.WorldStore
 
 @Composable
 internal fun LoreScreen(
     store: LoreStore,
+    worlds: WorldStore,
+    partners: PartnerStore,
     userUuid: String,
+    initialWorldId: String?,
+    openPartner: (String, String) -> Unit,
+    pickDocument: @Composable ((LoreDocumentSource) -> Unit) -> () -> Unit,
+    extractPdf: (ByteArray) -> List<LorePdfPage>,
     handleBack: @Composable (Boolean, () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -38,6 +48,19 @@ internal fun LoreScreen(
     var confirmingDelete by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var worldOpen by rememberSaveable { mutableStateOf(initialWorldId != null) }
+    var worldId by rememberSaveable { mutableStateOf(initialWorldId) }
+    var importOpen by rememberSaveable { mutableStateOf(false) }
+    var worldRevision by remember { mutableIntStateOf(0) }
+    val worldList by produceState<List<World>>(emptyList(), userUuid, worldRevision) {
+        value = withContext(Dispatchers.IO) { runCatching { worlds.list(userUuid) }.getOrDefault(emptyList()) }
+    }
+    val openWorld: (String?) -> Unit = {
+        selected = null
+        editing = false
+        worldId = it
+        worldOpen = true
+    }
     val scope = rememberCoroutineScope()
     val closePage = {
         if (!busy) {
@@ -48,8 +71,23 @@ internal fun LoreScreen(
     handleBack(selected != null || editing, closePage)
 
     val id = selected
-    if (id == null && !editing) {
-        LoreLibrary(store, userUuid, revision, { editing = true }, { selected = it }, modifier)
+    if (id == null && !editing && worldOpen) {
+        WorldScreen(
+            worldId, userUuid, worlds, partners, store, handleBack,
+            close = { worldOpen = false; worldId = null },
+            changed = { worldId = it; worldRevision++ },
+            writeLore = { editing = true },
+            openLore = { selected = it },
+            importLore = { importOpen = true },
+            openPartner = { partnerId -> worldId?.let { openPartner(partnerId, it) } },
+            modifier = modifier,
+        )
+    } else if (id == null && !editing) {
+        LoreLibrary(
+            store, userUuid, revision, worldList,
+            add = { editing = true }, open = { selected = it },
+            openWorld = openWorld, importLore = { importOpen = true }, modifier = modifier,
+        )
     } else {
         val result by produceState<Result<LoreEntry?>?>(null, id, revision) {
             value = withContext(Dispatchers.IO) { runCatching { id?.let { store.load(userUuid, it) } } }
@@ -80,7 +118,7 @@ internal fun LoreScreen(
                         TextButton(onClick = { revision++ }) { Text("Retry") }
                     }
                     id != null && entry == null -> Text("This lore entry could not be found.")
-                    editing -> LoreEditor(entry, busy) { draft ->
+                    editing -> LoreEditor(entry, busy, worldList, worldId) { draft ->
                         busy = true
                         error = null
                         scope.launch {
@@ -99,6 +137,10 @@ internal fun LoreScreen(
                         Text(entry.title, style = MaterialTheme.typography.h4)
                         entry.subtitle?.let { Text(it, style = MaterialTheme.typography.subtitle1) }
                         entry.timeline?.let { Text(it, style = MaterialTheme.typography.body2) }
+                        entry.sourceFile?.let { Text("Imported from $it", style = MaterialTheme.typography.caption) }
+                        if (entry.worldId != null && entry.worldName != null) {
+                            TextButton(onClick = { openWorld(entry.worldId) }) { Text("World · ${entry.worldName}") }
+                        }
                         TextButton(
                             enabled = !busy,
                             onClick = {
@@ -120,6 +162,8 @@ internal fun LoreScreen(
                                     Text(bullet, modifier = Modifier.weight(1f))
                                 }
                             }
+                        } else if (entry.format == LoreFormat.Markdown) {
+                            MarkdownLore(entry.content)
                         } else if (entry.content.isNotBlank()) {
                             Text(entry.content, style = MaterialTheme.typography.body1)
                         }
@@ -157,6 +201,14 @@ internal fun LoreScreen(
             )
         }
     }
+    if (importOpen) {
+        LoreDocumentDialog(userUuid, store, worldList, worldId, pickDocument, extractPdf, close = { importOpen = false }) {
+            importOpen = false
+            revision++
+            if (it.size == 1) selected = it.single().id
+        }
+    }
+
 }
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -165,8 +217,11 @@ private fun LoreLibrary(
     store: LoreStore,
     userUuid: String,
     revision: Int,
+    worlds: List<World>,
     add: () -> Unit,
     open: (String) -> Unit,
+    openWorld: (String?) -> Unit,
+    importLore: () -> Unit,
     modifier: Modifier,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
@@ -186,7 +241,30 @@ private fun LoreLibrary(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Button(add, Modifier.heightIn(min = 48.dp)) { Text("Add lore") }
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(add, Modifier.heightIn(min = 48.dp)) { Text("Add lore") }
+                OutlinedButton(importLore, Modifier.heightIn(min = 48.dp)) { Text("Import document") }
+                OutlinedButton({ openWorld(null) }, Modifier.heightIn(min = 48.dp)) { Text("Create world") }
+            }
+        }
+        if (worlds.isNotEmpty()) {
+            item { Text("Worlds", style = MaterialTheme.typography.h5) }
+            items(worlds, key = { "world-${it.id}" }) { world ->
+                Card(
+                    onClick = { openWorld(world.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.45f)),
+                    elevation = 0.dp,
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(world.name, style = MaterialTheme.typography.h6)
+                        world.subtitle?.let { Text(it, style = MaterialTheme.typography.body2) }
+                    }
+                }
+            }
+            item { Text("Lore entries", style = MaterialTheme.typography.h5) }
         }
         if (entries.isNotEmpty()) {
             item { ProfileField("Search lore by title", search, { search = it }, RoundedCornerShape(12.dp)) }
@@ -211,9 +289,12 @@ private fun LoreLibrary(
                         if (entry.pinned) Text("Pinned", style = MaterialTheme.typography.caption)
                         Text(entry.title, style = MaterialTheme.typography.h6)
                         entry.subtitle?.let { Text(it, style = MaterialTheme.typography.subtitle2) }
+                        entry.worldName?.let { Text(it, style = MaterialTheme.typography.caption) }
                         if (entry.content.isNotBlank()) {
                             val preview = if (entry.format == LoreFormat.Bullets) {
                                 entry.content.lineSequence().filter { it.isNotBlank() }.take(2).joinToString("\n") { "• $it" }
+                            } else if (entry.format == LoreFormat.Markdown) {
+                                remember(entry.content) { plainLoreMarkdown(entry.content) }
                             } else {
                                 entry.content
                             }
@@ -227,12 +308,19 @@ private fun LoreLibrary(
 }
 
 @Composable
-private fun LoreEditor(initial: LoreEntry?, busy: Boolean, save: (LoreEntry) -> Unit) {
+private fun LoreEditor(
+    initial: LoreEntry?,
+    busy: Boolean,
+    worlds: List<World>,
+    initialWorldId: String?,
+    save: (LoreEntry) -> Unit,
+) {
     var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
     var subtitle by rememberSaveable { mutableStateOf(initial?.subtitle.orEmpty()) }
     var timeline by rememberSaveable { mutableStateOf(initial?.timeline.orEmpty()) }
     var format by rememberSaveable { mutableStateOf(initial?.format ?: LoreFormat.Paragraph) }
     var content by rememberSaveable { mutableStateOf(initial?.content.orEmpty()) }
+    var selectedWorld by rememberSaveable { mutableStateOf(if (initial == null) initialWorldId else initial.worldId) }
     var attempted by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     val validTitle = title.trim().length in 1..120
@@ -245,15 +333,29 @@ private fun LoreEditor(initial: LoreEntry?, busy: Boolean, save: (LoreEntry) -> 
         "Enter a title with 1–120 characters.".takeIf { attempted && !validTitle })
     ProfileField("Subtitle (optional)", subtitle, { subtitle = it }, shape)
     ProfileField("Timeline date (optional)", timeline, { timeline = it }, shape)
+    if (worlds.isNotEmpty()) {
+        Choice("World", worlds.firstOrNull { it.id == selectedWorld }, listOf(null) + worlds,
+            { it?.name ?: "Freestanding" }, { selectedWorld = it?.id })
+    }
     Choice("Format", format, LoreFormat.entries, { it.label }, { next ->
         if (next != format) {
-            content = if (next == LoreFormat.Bullets) bullets.joinToString("\n") else bullets.joinToString("\n\n")
+            val plain = if (format == LoreFormat.Markdown) plainLoreMarkdown(content) else content
+            content = when {
+                next == LoreFormat.Bullets -> plain.lineSequence().filter { it.isNotBlank() }.joinToString("\n") { it.trim() }
+                next == LoreFormat.Markdown && format == LoreFormat.Bullets -> bullets.joinToString("\n") { "- $it" }
+                next == LoreFormat.Paragraph && format == LoreFormat.Bullets -> bullets.joinToString("\n\n")
+                else -> plain
+            }
             format = next
         }
     })
     if (format == LoreFormat.Bullets) Text("Write one bullet per line, up to 100 words each.")
     ProfileField(
-        if (format == LoreFormat.Bullets) "Bullets" else "Body",
+        when (format) {
+            LoreFormat.Bullets -> "Bullets"
+            LoreFormat.Markdown -> "Markdown"
+            LoreFormat.Paragraph -> "Body"
+        },
         content,
         { content = it },
         shape,
@@ -272,6 +374,7 @@ private fun LoreEditor(initial: LoreEntry?, busy: Boolean, save: (LoreEntry) -> 
                     subtitle = subtitle.trim().ifEmpty { null },
                     timeline = timeline.trim().ifEmpty { null },
                     format = format,
+                    worldId = selectedWorld,
                     content = if (format == LoreFormat.Bullets) bullets.joinToString("\n") else paragraphs,
                 ))
             }

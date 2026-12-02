@@ -9,6 +9,8 @@ import tera.partners.PartnerSummary
 import tera.partners.RelationshipType
 import tera.partners.partnerColumns
 import tera.partners.partnerSummaryQuery
+import tera.partners.starredPartner
+import tera.partners.setStarredPartner
 import java.time.LocalDate
 
 class AndroidPartnerStore(private val context: Context) : PartnerStore {
@@ -74,6 +76,16 @@ class AndroidPartnerStore(private val context: Context) : PartnerStore {
         AndroidProfileStore(context).use { store ->
             val changed = store.writableDatabase.delete("partners", "user_uuid = ? AND id = ?", arrayOf(userUuid, id))
             check(changed == 1) { "Could not delete this partner." }
+        }
+    }
+
+    override fun starred(userUuid: String): String? = AndroidProfileStore(context).use {
+        starredPartner(AndroidImportDatabase(it.readableDatabase, false), userUuid)
+    }
+
+    override fun setStarred(userUuid: String, id: String, starred: Boolean) {
+        AndroidProfileStore(context).use {
+            setStarredPartner(AndroidImportDatabase(it.writableDatabase, false), userUuid, id, starred)
         }
     }
 

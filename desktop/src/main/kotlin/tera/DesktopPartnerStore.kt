@@ -7,6 +7,9 @@ import tera.partners.RelationshipType
 import tera.partners.createPartnersTable
 import tera.partners.partnerColumns
 import tera.partners.partnerSummaryQuery
+import tera.partners.createHomePartnerTable
+import tera.partners.starredPartner
+import tera.partners.setStarredPartner
 import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
@@ -19,6 +22,7 @@ class DesktopPartnerStore(private val path: Path) : PartnerStore {
             database.createStatement().use { statement ->
                 statement.execute("PRAGMA foreign_keys = ON")
                 statement.executeUpdate(createPartnersTable)
+                statement.executeUpdate(createHomePartnerTable)
             }
             action(database)
         }
@@ -90,6 +94,14 @@ class DesktopPartnerStore(private val path: Path) : PartnerStore {
                 check(statement.executeUpdate() == 1) { "Could not delete this partner." }
             }
         }
+    }
+
+    override fun starred(userUuid: String): String? = withDatabase { database ->
+        starredPartner(JdbcImportDatabase(database), userUuid)
+    }
+
+    override fun setStarred(userUuid: String, id: String, starred: Boolean) {
+        withDatabase { database -> setStarredPartner(JdbcImportDatabase(database), userUuid, id, starred) }
     }
 
     private fun java.sql.PreparedStatement.bindPartner(userUuid: String, partner: Partner) {

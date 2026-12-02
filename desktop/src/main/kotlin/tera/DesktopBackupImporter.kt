@@ -53,6 +53,19 @@ internal class JdbcImportDatabase(private val database: Connection) : ImportData
             statement.executeUpdate() == 1
         }
 
+    override fun transaction(action: () -> Unit) {
+        database.autoCommit = false
+        try {
+            action()
+            database.commit()
+        } catch (error: Throwable) {
+            database.rollback()
+            throw error
+        } finally {
+            database.autoCommit = true
+        }
+    }
+
     override fun close() = database.close()
 }
 

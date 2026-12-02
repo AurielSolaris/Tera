@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import java.time.LocalTime
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,16 +41,19 @@ import tera.appearance.PortraitHero
 import tera.appearance.rememberPortraitAppearance
 import tera.backup.BackupImporter
 import tera.backup.ImportBackupDialog
+import tera.lore.LoreDocumentSource
+import tera.lore.LorePdfPage
 import tera.lore.LoreScreen
 import tera.lore.LoreStore
 import tera.materials.TeraMaterial
 import tera.materials.glassmorphism.liquidGlass
 import tera.materials.glassmorphism.liquidGlassTint
-import tera.materials.solid.solidPanelColor
 import tera.partners.PartnerEditor
+import tera.partners.Partner
 import tera.partners.PartnerDetail
 import tera.partners.PartnerHub
 import tera.partners.PartnerStore
+import tera.worlds.WorldStore
 
 @Composable
 fun TeraApp(
@@ -60,6 +62,9 @@ fun TeraApp(
     onUpdate: (UserProfile) -> Unit,
     partners: PartnerStore,
     lore: LoreStore,
+    worlds: WorldStore,
+    pickLoreDocument: @Composable ((LoreDocumentSource) -> Unit) -> () -> Unit,
+    extractLorePdf: (ByteArray) -> List<LorePdfPage>,
     backupImporter: BackupImporter,
     pickBackupFile: @Composable ((() -> InputStream) -> Unit) -> () -> Unit,
     decodePhoto: (ByteArray) -> ImageBitmap?,
@@ -146,6 +151,9 @@ fun TeraApp(
                         },
                         partners = partners,
                         lore = lore,
+                        worlds = worlds,
+                        pickLoreDocument = pickLoreDocument,
+                        extractLorePdf = extractLorePdf,
                         openImport = { importOpen = true },
                         importRevision = importRevision,
                         decodePhoto = decodePhoto,
@@ -398,7 +406,8 @@ internal fun <T> Choice(
 
 private enum class DashboardTab(val label: String) {
     Home("Home"),
-    Partners("Partners"),
+    Partners("Partner"),
+    Chat("Chat"),
     Lore("Lore"),
     Profile("Profile"),
 }
@@ -416,6 +425,9 @@ private fun Dashboard(
     onUpdate: (UserProfile) -> Unit,
     partners: PartnerStore,
     lore: LoreStore,
+    worlds: WorldStore,
+    pickLoreDocument: @Composable ((LoreDocumentSource) -> Unit) -> () -> Unit,
+    extractLorePdf: (ByteArray) -> List<LorePdfPage>,
     openImport: () -> Unit,
     importRevision: Int,
     decodePhoto: (ByteArray) -> ImageBitmap?,
@@ -428,16 +440,28 @@ private fun Dashboard(
     var editingPartner by rememberSaveable { mutableStateOf(false) }
     var selectedPartner by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    var requestedWorld by rememberSaveable { mutableStateOf<String?>(null) }
+    var returnToWorld by rememberSaveable { mutableStateOf<String?>(null) }
     val inPartnerPage = tab == DashboardTab.Partners && (addingPartner || selectedPartner != null)
     val goToPartnerHub = {
         addingPartner = false
         editingPartner = false
         selectedPartner = null
+        returnToWorld = null
     }
     val openPartner: (String) -> Unit = {
         addingPartner = false
         editingPartner = false
         selectedPartner = it
+    }
+    val openWorld: (String) -> Unit = { id ->
+        goToPartnerHub()
+        requestedWorld = id
+        tab = DashboardTab.Lore
+    }
+    val leavePartnerPage = {
+        val world = returnToWorld
+        if (world == null) goToPartnerHub() else openWorld(world)
     }
     val addPartner = {
         tab = DashboardTab.Partners
@@ -448,7 +472,7 @@ private fun Dashboard(
     handleBack(tab != DashboardTab.Home) {
         when {
             editingPartner -> editingPartner = false
-            inPartnerPage -> goToPartnerHub()
+            inPartnerPage -> leavePartnerPage()
             settingsOpen -> settingsOpen = false
             editing -> editing = false
             else -> tab = DashboardTab.Home
@@ -462,15 +486,13 @@ private fun Dashboard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (settingsOpen) {
-                    TextButton(onClick = { settingsOpen = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("‹ Profile")
-                    }
+                    PartnerAction(BackIcon, "Back to profile", onClick = { settingsOpen = false })
                 }
                 if (inPartnerPage) {
                     PartnerAction(
                         BackIcon,
                         if (editingPartner) "Back to partner profile" else "Back to partners",
-                        onClick = { if (editingPartner) editingPartner = false else goToPartnerHub() },
+                        onClick = { if (editingPartner) editingPartner = false else leavePartnerPage() },
                     )
                 }
                 if (!inPartnerPage || addingPartner || editingPartner) {
@@ -480,6 +502,7 @@ private fun Dashboard(
                             addingPartner -> "Add partner"
                             editingPartner -> "Edit partner"
                             settingsOpen -> "Settings"
+                            tab == DashboardTab.Partners -> "Partners"
                             else -> tab.label
                         },
                         style = MaterialTheme.typography.h4,
@@ -488,6 +511,7 @@ private fun Dashboard(
                 }
                 if (inPartnerPage && !addingPartner && !editingPartner) {
                     Spacer(Modifier.weight(1f))
+                    selectedPartner?.let { id -> StarPartnerAction(partners, profile.uuid, id) }
                     PartnerAction(EditIcon, "Edit partner", onClick = { editingPartner = true })
                     PartnerAction(
                         DeleteIcon,
@@ -509,6 +533,7 @@ private fun Dashboard(
                     tab = destination
                     settingsOpen = false
                     editing = false
+                    requestedWorld = null
                     goToPartnerHub()
                 }
             }, theme, material)
@@ -516,7 +541,18 @@ private fun Dashboard(
     ) { padding ->
         key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner) {
             if (tab == DashboardTab.Lore) {
-                LoreScreen(lore, profile.uuid, handleBack, Modifier.padding(padding).fillMaxSize())
+                LoreScreen(
+                    lore, worlds, partners, profile.uuid, requestedWorld,
+                    openPartner = { partnerId, worldId ->
+                        returnToWorld = worldId
+                        tab = DashboardTab.Partners
+                        openPartner(partnerId)
+                    },
+                    pickDocument = pickLoreDocument,
+                    extractPdf = extractLorePdf,
+                    handleBack = handleBack,
+                    modifier = Modifier.padding(padding).fillMaxSize(),
+                )
             } else if (tab == DashboardTab.Partners && !inPartnerPage) {
                 key(importRevision) {
                     PartnerHub(partners, profile.uuid, addPartner, openPartner, decodePhoto, Modifier.padding(padding))
@@ -528,7 +564,10 @@ private fun Dashboard(
                 ) {
                     when {
                         tab == DashboardTab.Home -> key(importRevision) {
-                            HomeContent(profile, theme, partners, addPartner)
+                            HomeContent(profile, partners, decodePhoto) { id ->
+                                tab = DashboardTab.Partners
+                                openPartner(id)
+                            }
                         }
                         tab == DashboardTab.Partners -> {
                             val id = selectedPartner
@@ -537,6 +576,7 @@ private fun Dashboard(
                                 id != null -> PartnerDetail(
                                     partners, profile.uuid, id, theme, decodePhoto, editingPartner,
                                     photoPicker = photoPicker, open = openPartner,
+                                    worlds = worlds, openWorld = openWorld,
                                 )
                             }
                         }
@@ -570,11 +610,10 @@ private fun Dashboard(
             dismiss = { confirmingDelete = false },
             deleted = {
                 confirmingDelete = false
-                goToPartnerHub()
+                leavePartnerPage()
             },
         )
     }
-
 }
 
 @Composable
@@ -582,6 +621,7 @@ internal fun PartnerAction(
     icon: ImageVector,
     label: String,
     tint: Color = MaterialTheme.colors.onSurface,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colors
@@ -589,6 +629,7 @@ internal fun PartnerAction(
     val focused by interaction.collectIsFocusedAsState()
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         interactionSource = interaction,
         modifier = Modifier.size(48.dp).clip(CircleShape)
             .background(colors.surface)
@@ -815,7 +856,11 @@ private fun DashboardNavigation(
             val focused by interaction.collectIsFocusedAsState()
             val tabShape = RoundedCornerShape(28.dp)
             val focusRing = if (focused) Modifier.border(2.dp, colors.onSurface, tabShape) else Modifier
-            val tint = if (selected) theme.liquidGlassTint(!colors.isLight) else colors.onSurface
+            val tint = when {
+                tab == DashboardTab.Chat -> colors.onSurface.copy(alpha = 0.56f)
+                selected -> theme.liquidGlassTint(!colors.isLight)
+                else -> colors.onSurface
+            }
             Column(
                 Modifier.weight(1f).clip(tabShape)
                     .background(if (selected) colors.surface else Color.Transparent)
@@ -825,6 +870,7 @@ private fun DashboardNavigation(
                         role = Role.Tab,
                         interactionSource = interaction,
                         indication = ripple(),
+                        enabled = tab != DashboardTab.Chat,
                         onClick = { onSelect(tab) },
                     )
                     .heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 6.dp),
@@ -835,6 +881,7 @@ private fun DashboardNavigation(
                     when (tab) {
                         DashboardTab.Home -> HomeIcon
                         DashboardTab.Partners -> PartnersIcon
+                        DashboardTab.Chat -> ChatIcon
                         DashboardTab.Lore -> LoreIcon
                         DashboardTab.Profile -> ProfileIcon
                     },
@@ -861,34 +908,83 @@ internal fun ProfileDetail(label: String, value: String, labelColor: Color = Loc
 }
 
 @Composable
-private fun HomeContent(profile: UserProfile, theme: AppTheme, partners: PartnerStore, addPartner: () -> Unit) {
-    val empty by produceState(false, profile.uuid) {
+private fun StarPartnerAction(store: PartnerStore, owner: String, id: String) {
+    val current by produceState<Result<Boolean>?>(null, id) {
+        value = withContext(Dispatchers.IO) { runCatching { store.starred(owner) == id } }
+    }
+    var updatedStar by remember(id) { mutableStateOf<Boolean?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val starred = updatedStar ?: current?.getOrNull() ?: false
+    PartnerAction(
+        if (starred) StarredIcon else StarIcon,
+        if (starred) "Remove from Home" else "Star for Home",
+        tint = if (starred) MaterialTheme.colors.onSurface else MaterialTheme.colors.onBackground,
+        enabled = current != null && !busy,
+        onClick = {
+            busy = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { store.setStarred(owner, id, !starred) } }
+                busy = false
+                if (result.isSuccess) updatedStar = !starred else failed = true
+            }
+        },
+    )
+    if (failed) {
+        AlertDialog(
+            onDismissRequest = { failed = false },
+            title = { Text("Could not update your starred partner.") },
+            confirmButton = { TextButton(onClick = { failed = false }) { Text("OK") } },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+private fun HomeContent(
+    profile: UserProfile,
+    partners: PartnerStore,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    open: (String) -> Unit,
+) {
+    val result by produceState<Result<Partner?>?>(null, profile.uuid) {
         value = withContext(Dispatchers.IO) {
-            runCatching { partners.list(profile.uuid).isEmpty() }.getOrDefault(false)
+            runCatching { partners.starred(profile.uuid)?.let { partners.load(profile.uuid, it) } }
         }
     }
-    val colors = MaterialTheme.colors
-    val borderColor = if (!colors.isLight) colors.primary.copy(alpha = 0.45f) else when (theme) {
-        AppTheme.roseQuartz -> Color(0xFFE8D5E0)
-        AppTheme.sapphireMist -> Color(0xFFD0D8E8)
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, borderColor),
-        backgroundColor = solidPanelColor(),
-        elevation = 0.dp,
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val greeting = when (LocalTime.now().hour) {
-                in 5..11 -> "Good morning"
-                in 12..16 -> "Good afternoon"
-                in 17..20 -> "Good evening"
-                else -> "Good night"
-            }
-            Text("$greeting, ${profile.username}.", style = MaterialTheme.typography.h5)
-            if (empty) Text("Your constellation is empty.")
-            TextButton(onClick = addPartner, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Add partner")
+    Text("Hey, ${profile.username}", style = MaterialTheme.typography.h4)
+    val ready = result
+    val partner = ready?.getOrNull()
+    when {
+        ready == null -> Unit
+        ready.isFailure -> ProfileError("Could not load your starred partner.")
+        partner == null -> Text("Star a partner to show them here.")
+        else -> {
+            val colors = MaterialTheme.colors
+            Card(
+                onClick = { open(partner.id) },
+                modifier = Modifier.fillMaxWidth(),
+                backgroundColor = colors.surface,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.28f)),
+                elevation = 0.dp,
+            ) {
+                Column {
+                    val portrait = remember(partner.avatar) {
+                        partner.avatar?.let { runCatching { decodePhoto(it) }.getOrNull() }
+                    }
+                    if (portrait != null) {
+                        Image(
+                            portrait, null, Modifier.fillMaxWidth().height(200.dp),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(partner.title, style = MaterialTheme.typography.h5)
+                        Text(partner.relationshipTitle, style = MaterialTheme.typography.body2)
+                    }
+                }
             }
         }
     }

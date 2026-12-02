@@ -42,11 +42,18 @@ internal val DeleteIcon = navigationIcon("Delete", "M4.2 6.8h13.6M8.1 6.8V4.3h5.
 
 internal val LoreIcon = navigationIcon("Lore", "M11 18.4c-2.6-1.7-5.3-2.1-8-1.2V5c2.7-.9 5.4-.5 8 1.2 2.6-1.7 5.3-2.1 8-1.2v12.2c-2.7-.9-5.4-.5-8 1.2zM11 6.2v12.2M5.8 8.4c1.1-.1 2 .1 2.9.6m-2.9 2.4c1.1-.1 2 .1 2.9.6m4.6-3c.9-.5 1.8-.7 2.9-.6m-2.9 3.6c.9-.5 1.8-.7 2.9-.6")
 
-private fun navigationIcon(name: String, vararg paths: String): ImageVector {
+internal val ChatIcon = navigationIcon("Chat", "M4.5 4.5h13a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H9l-5 3v-3a1.5 1.5 0 0 1-1-1.5V6a1.5 1.5 0 0 1 1.5-1.5zM7.2 9h7.6m-7.6 3.2h4.8")
+
+internal val StarIcon = navigationIcon("Star", "M11 3 13.4 8.2l5.6 0.7-4.1 3.9 1 5.7L11 15.7l-4.9 2.8 1-5.7L3 8.9l5.6-.7z")
+
+internal val StarredIcon = navigationIcon("Starred", "M11 3 13.4 8.2l5.6 0.7-4.1 3.9 1 5.7L11 15.7l-4.9 2.8 1-5.7L3 8.9l5.6-.7z", filled = true)
+
+private fun navigationIcon(name: String, vararg paths: String, filled: Boolean = false): ImageVector {
     val vector = ImageVector.Builder(name, 22.dp, 22.dp, 22f, 22f)
     for (path in paths) {
         vector.addPath(
             pathData = PathParser().parsePathString(path).toNodes(),
+            fill = if (filled) SolidColor(Color.Black) else null,
             stroke = SolidColor(Color.Black),
             strokeLineWidth = 1.65f,
             strokeLineCap = StrokeCap.Round,

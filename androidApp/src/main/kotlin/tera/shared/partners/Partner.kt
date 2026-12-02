@@ -46,6 +46,8 @@ interface PartnerStore {
     fun create(userUuid: String, partner: Partner)
     fun update(userUuid: String, partner: Partner)
     fun delete(userUuid: String, id: String)
+    fun starred(userUuid: String): String?
+    fun setStarred(userUuid: String, id: String, starred: Boolean)
 }
 
 internal const val partnerSummaryQuery = """

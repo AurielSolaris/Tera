@@ -13,6 +13,11 @@ import java.nio.file.Path
 import java.sql.DriverManager
 import tera.lore.SqlLoreStore
 import tera.lore.createLoreTable
+import tera.partners.createPartnersTable
+import tera.worlds.SqlWorldStore
+import tera.worlds.addLoreWorldColumn
+import tera.worlds.createWorldLinksTable
+import tera.worlds.createWorldsTable
 import java.util.prefs.Preferences
 import tera.materials.TeraMaterial
 
@@ -20,12 +25,30 @@ fun main() {
     val path = Path.of(System.getProperty("user.home"), ".tera-compose", "tera.sqlite")
     val store = ProfileStore(path)
     val partners = DesktopPartnerStore(path)
-    val lore = SqlLoreStore {
+    val libraryLock = Any()
+    var libraryReady = false
+    val openLibrary = {
         val database = DriverManager.getConnection("jdbc:sqlite:$path")
         try {
-            database.createStatement().use { statement ->
-                statement.execute("PRAGMA foreign_keys = ON")
-                statement.executeUpdate(createLoreTable)
+            database.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
+            synchronized(libraryLock) {
+                if (!libraryReady) {
+                    database.autoCommit = false
+                    database.createStatement().use { statement ->
+                        statement.executeUpdate(createPartnersTable)
+                        statement.executeUpdate(createWorldsTable)
+                        statement.executeUpdate(createLoreTable)
+                        val names = statement.executeQuery("PRAGMA table_info(lores)").use { rows ->
+                            buildSet { while (rows.next()) add(rows.getString("name")) }
+                        }
+                        if ("world_id" !in names) statement.executeUpdate(addLoreWorldColumn)
+                        if ("source_file" !in names) statement.executeUpdate("ALTER TABLE lores ADD COLUMN source_file TEXT")
+                        statement.executeUpdate(createWorldLinksTable)
+                    }
+                    database.commit()
+                    database.autoCommit = true
+                    libraryReady = true
+                }
             }
             JdbcImportDatabase(database)
         } catch (error: Exception) {
@@ -33,6 +56,8 @@ fun main() {
             throw error
         }
     }
+    val lore = SqlLoreStore(openLibrary)
+    val worlds = SqlWorldStore(openLibrary)
     val backupImporter = DesktopBackupImporter(path)
     val initialProfile = runCatching { store.load() }
     val preferences = Preferences.userRoot().node("app/auriel/tera/appearance")
@@ -49,6 +74,9 @@ fun main() {
                 onUpdate = store::update,
                 partners = partners,
                 lore = lore,
+                worlds = worlds,
+                pickLoreDocument = { onFile -> rememberLoreDocumentPicker(onFile) },
+                extractLorePdf = ::readLorePdf,
                 backupImporter = backupImporter,
                 pickBackupFile = { onFile -> rememberBackupPicker(onFile) },
                 decodePhoto = ::decodeProfilePhoto,

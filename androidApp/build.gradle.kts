@@ -20,8 +20,8 @@ android {
         applicationId = "app.auriel.tera.compose"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-beta"
+        versionCode = 2
+        versionName = "0.2.0-beta"
     }
 
     if (signingPropertiesFile != null) {
@@ -44,8 +44,13 @@ android {
     buildTypes.named("release") {
         isMinifyEnabled = true
         isShrinkResources = true
-        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
+
+    packaging.resources.excludes += setOf(
+        "org/bouncycastle/pqc/crypto/picnic/lowmc.properties",
+        "org/bouncycastle/pqc/crypto/sike/*.properties",
+    )
 
     buildFeatures {
         compose = true
@@ -60,5 +65,7 @@ android {
 dependencies {
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("com.google.code.gson:gson:2.13.1")
+    implementation("org.commonmark:commonmark:0.26.0")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("androidx.compose.material:material:1.9.3")
 }

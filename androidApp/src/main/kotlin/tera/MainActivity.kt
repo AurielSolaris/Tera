@@ -26,6 +26,7 @@ import tera.AppTheme
 import tera.ColorMode
 import tera.TeraApp
 import tera.lore.SqlLoreStore
+import tera.worlds.SqlWorldStore
 import tera.materials.TeraMaterial
 
 class MainActivity : ComponentActivity() {
@@ -48,9 +49,9 @@ class MainActivity : ComponentActivity() {
             AndroidProfileStore(applicationContext).use { it.load() }
         }
         val partners = AndroidPartnerStore(applicationContext)
-        val lore = SqlLoreStore {
-            AndroidImportDatabase(AndroidProfileStore(applicationContext).writableDatabase, true)
-        }
+        val openLibrary = { AndroidImportDatabase(AndroidProfileStore(applicationContext).writableDatabase, true) }
+        val lore = SqlLoreStore(openLibrary)
+        val worlds = SqlWorldStore(openLibrary)
         val backupImporter = AndroidBackupImporter(applicationContext)
         setContent {
             TeraApp(
@@ -59,6 +60,9 @@ class MainActivity : ComponentActivity() {
                 onUpdate = { profile -> AndroidProfileStore(applicationContext).use { it.update(profile) } },
                 partners = partners,
                 lore = lore,
+                worlds = worlds,
+                pickLoreDocument = { onFile -> rememberLoreDocumentPicker(onFile) },
+                extractLorePdf = { readLorePdf(applicationContext, it) },
                 backupImporter = backupImporter,
                 pickBackupFile = { onFile -> rememberBackupPicker(onFile) },
                 externalBackup = incomingBackup?.open,

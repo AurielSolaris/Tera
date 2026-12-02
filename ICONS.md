@@ -17,3 +17,5 @@ The launcher mark keeps the reference icon’s cool and warm flowers on a dark p
 [Back](assets/icons/back.svg), [Edit](assets/icons/edit.svg), and [Delete](assets/icons/delete.svg) use the same 22-unit grid, round caps, and stroke weight. They sit in 48 dp circular action buttons and use a single tint. Delete uses Tera’s error color.
 
 [Lore](assets/icons/lore.svg) uses an open book on the same 22-unit grid. The center fold and paired page marks stay legible at tab size.
+
+[Chat](assets/icons/chat.svg) uses an outline speech bubble with two short text rules. [Star](assets/icons/star.svg) and [Starred](assets/icons/starred.svg) share the same silhouette, with a solid fill indicating the partner shown on Home.

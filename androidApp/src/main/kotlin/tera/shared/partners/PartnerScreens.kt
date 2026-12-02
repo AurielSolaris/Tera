@@ -31,6 +31,8 @@ import tera.Choice
 import tera.ProfileAvatar
 import tera.ProfileError
 import tera.ProfileField
+import tera.worlds.World
+import tera.worlds.WorldStore
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -178,6 +180,8 @@ internal fun PartnerDetail(
     editing: Boolean,
     photoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
     open: (String) -> Unit,
+    worlds: WorldStore,
+    openWorld: (String) -> Unit,
 ) {
     var retry by remember { mutableIntStateOf(0) }
     val result by produceState<Result<Partner?>?>(null, userUuid, id, retry) {
@@ -193,7 +197,20 @@ internal fun PartnerDetail(
         }
         partner == null -> Text("This partner could not be found.")
         editing -> PartnerEditor(store, userUuid, decodePhoto, photoPicker, open, initial = partner)
-        else -> PartnerPortraitPage(partner, theme, decodePhoto)
+        else -> {
+            PartnerPortraitPage(partner, theme, decodePhoto)
+            val linked by produceState<List<World>>(emptyList(), id, userUuid) {
+                value = withContext(Dispatchers.IO) { runCatching { worlds.forPartner(userUuid, id) }.getOrDefault(emptyList()) }
+            }
+            if (linked.isNotEmpty()) {
+                Text("Worlds", style = MaterialTheme.typography.h5)
+                linked.forEach { world ->
+                    OutlinedButton(onClick = { openWorld(world.id) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(world.name)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -22,6 +22,7 @@ interface ImportRow {
 interface ImportDatabase : AutoCloseable {
     fun query(sql: String, args: List<String> = emptyList(), read: (ImportRow) -> Unit)
     fun insert(sql: String, values: List<Any?>): Boolean
+    fun transaction(action: () -> Unit)
 }
 
 interface BackupImporter {
