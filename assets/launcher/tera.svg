@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Two intertwined Tera flowers">
+  <defs>
+    <linearGradient id="plate" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#343050"/>
+      <stop offset="1" stop-color="#191729"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#plate)"/>
+  <path d="M39 43 C34 53 43 58 55 62 C67 66 67 74 55 78 C49 80 45 80 43 84" fill="none" stroke="#121527" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M39 43 C34 53 43 58 55 62 C67 66 67 74 55 78 C49 80 45 80 43 84" fill="none" stroke="#659E84" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M68 39 C72 49 62 55 52 59 C41 64 40 70 50 75 C58 79 64 81 65 84" fill="none" stroke="#1D1828" stroke-width="6.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M68 39 C72 49 62 55 52 59 C41 64 40 70 50 75 C58 79 64 81 65 84" fill="none" stroke="#9AB882" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M60.9 75.2 C59.3 76.3 57.3 77.2 55 78 C53.6 78.5 52.4 78.9 51.2 79.2" fill="none" stroke="#19172A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M61.4 74.8 C59.9 76 57.7 77.1 55 78 C53.5 78.5 52.2 78.9 51 79.3" fill="none" stroke="#659E84" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M45 57 C38 56 32 58 29 63 C36 66 43 64 45 57Z" fill="#77AE91"/>
+  <path d="M61 54 C65 55 72 57 77 53 C72 48 65 49 61 54Z" fill="#A7C68B"/>
+  <path d="M47 71 C42 68 36 69 33 73 C37 78 43 77 47 71Z" fill="#8FB780"/>
+  <path d="M62 67 C65 63 71 61 77 63 C76 70 68 72 62 67Z" fill="#72A990"/>
+  <g transform="translate(68 37)"><g transform="rotate(-8)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#FFD480"/></g><g transform="rotate(64)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#FFAE74"/></g><g transform="rotate(136)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#F47E83"/></g><g transform="rotate(208)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#FC9A87"/></g><g transform="rotate(280)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#FFC178"/></g><path d="M-4.8 0 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0z" fill="#E36D67"/><path d="M-3.1 -0.8 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0z" fill="#FFF0B9"/></g>
+  <g transform="translate(39 45)"><g transform="rotate(13)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#A6B5FF"/></g><g transform="rotate(85)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#8F9CF4"/></g><g transform="rotate(157)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#9C84EA"/></g><g transform="rotate(229)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#B291F6"/></g><g transform="rotate(301)"><path d="M0 1 C-4 0-8-4.8-7.5-9 C-7.1-13.5-3.8-16 0-15.1 C4-16 7.2-13.5 7.5-9 C8-4.8 4 0 0 1Z" fill="#BFC1FF"/></g><path d="M-4.8 0 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0z" fill="#6757B8"/><path d="M-3.1 -0.8 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0z" fill="#EDE7FF"/></g>
+</svg>

@@ -1,0 +1,895 @@
+package tera
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import java.time.LocalTime
+import java.io.InputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tera.appearance.PortraitHero
+import tera.appearance.rememberPortraitAppearance
+import tera.backup.BackupImporter
+import tera.backup.ImportBackupDialog
+import tera.lore.LoreScreen
+import tera.lore.LoreStore
+import tera.materials.TeraMaterial
+import tera.materials.glassmorphism.liquidGlass
+import tera.materials.glassmorphism.liquidGlassTint
+import tera.materials.solid.solidPanelColor
+import tera.partners.PartnerEditor
+import tera.partners.PartnerDetail
+import tera.partners.PartnerHub
+import tera.partners.PartnerStore
+
+@Composable
+fun TeraApp(
+    initialProfile: Result<UserProfile?>,
+    onSave: (UserProfile) -> Unit,
+    onUpdate: (UserProfile) -> Unit,
+    partners: PartnerStore,
+    lore: LoreStore,
+    backupImporter: BackupImporter,
+    pickBackupFile: @Composable ((() -> InputStream) -> Unit) -> () -> Unit,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    photoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
+    headingFont: FontFamily,
+    bodyFont: FontFamily,
+    modifier: Modifier = Modifier,
+    externalBackup: (() -> InputStream)? = null,
+    onExternalBackupClosed: () -> Unit = {},
+    initialMaterial: TeraMaterial = TeraMaterial.Solid,
+    onMaterialChange: (TeraMaterial) -> Unit = {},
+    initialMode: ColorMode = ColorMode.Light,
+    onModeChange: (ColorMode) -> Unit = {},
+    initialTheme: AppTheme? = null,
+    onThemeChange: (AppTheme) -> Unit = {},
+    handleBack: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
+) {
+    var profile by remember { mutableStateOf(initialProfile.getOrNull()) }
+    var theme by rememberSaveable { mutableStateOf(initialTheme ?: profile?.theme ?: AppTheme.sapphireMist) }
+    var material by rememberSaveable { mutableStateOf(initialMaterial) }
+    val selectMaterial: (TeraMaterial) -> Unit = {
+        onMaterialChange(it)
+        material = it
+    }
+    var mode by rememberSaveable { mutableStateOf(initialMode) }
+    var importOpen by rememberSaveable { mutableStateOf(false) }
+    var importRevision by remember { mutableIntStateOf(0) }
+    MaterialTheme(
+        colors = theme.colors(mode).let { colors ->
+            if (!colors.isLight) return@let colors
+            if (material == TeraMaterial.Glassmorphism) {
+                val ink = when (theme) {
+                    AppTheme.roseQuartz -> Color(0xFF382031)
+                    AppTheme.sapphireMist -> Color(0xFF192A45)
+                }
+                colors.copy(
+                    primary = theme.liquidGlassTint(),
+                    onPrimary = Color.White,
+                    onBackground = ink,
+                    onSurface = ink,
+                    error = Color(0xFF9F2237),
+                )
+            } else {
+                colors
+            }
+        },
+        typography = teraTypography(headingFont, bodyFont),
+        shapes = Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(24.dp),
+        ),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
+            Box(modifier.fillMaxSize()) {
+                val saved = profile
+                when {
+                    initialProfile.isFailure -> Box(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Could not open your local profile. Reopen Tera to try again.") }
+                    saved == null -> Onboarding(theme, { theme = it }, material, { importOpen = true }) {
+                        onSave(it)
+                        profile = it
+                    }
+                    else -> Dashboard(
+                        profile = saved,
+                        theme = theme,
+                        mode = mode,
+                        material = material,
+                        selectTheme = {
+                            onThemeChange(it)
+                            theme = it
+                        },
+                        selectMode = {
+                            onModeChange(it)
+                            mode = it
+                        },
+                        selectMaterial = selectMaterial,
+                        handleBack = handleBack,
+                        onUpdate = {
+                            onUpdate(it)
+                            profile = it
+                        },
+                        partners = partners,
+                        lore = lore,
+                        openImport = { importOpen = true },
+                        importRevision = importRevision,
+                        decodePhoto = decodePhoto,
+                        photoPicker = photoPicker,
+                    )
+                }
+                if (importOpen || externalBackup != null) {
+                    ImportBackupDialog(
+                        backupImporter,
+                        pickBackupFile,
+                        externalBackup,
+                        dismiss = {
+                            importOpen = false
+                            onExternalBackupClosed()
+                        },
+                    ) { result ->
+                        importRevision++
+                        result.importedProfile?.let {
+                            profile = it
+                            theme = it.theme
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun teraTypography(heading: FontFamily, body: FontFamily): Typography {
+    val base = Typography(defaultFontFamily = body)
+    return base.copy(
+        h4 = base.h4.copy(fontFamily = heading, fontWeight = FontWeight.Medium),
+        h5 = base.h5.copy(fontFamily = heading, fontWeight = FontWeight.Medium),
+        h6 = base.h6.copy(fontFamily = heading, fontWeight = FontWeight.Medium),
+    )
+}
+
+private fun AppTheme.colors(mode: ColorMode): Colors = when (mode) {
+    ColorMode.Light -> lightPalette()
+    ColorMode.Dark -> darkPalette()
+}
+
+private fun AppTheme.darkPalette() = when (this) {
+    AppTheme.roseQuartz -> darkColors(
+        primary = Color(0xFFFFB5CB), secondary = Color(0xFFE3C4FF),
+        background = Color(0xFF21151D), surface = Color(0xFF34232F),
+        onPrimary = Color(0xFF412135), onBackground = Color(0xFFFCEAF0), onSurface = Color(0xFFFCEAF0),
+        error = Color(0xFFFFB4AC), onError = Color(0xFF561D21),
+    )
+    AppTheme.sapphireMist -> darkColors(
+        primary = Color(0xFFACCFFF), secondary = Color(0xFFADDBCA),
+        background = Color(0xFF121A29), surface = Color(0xFF202E44),
+        onPrimary = Color(0xFF162C4C), onBackground = Color(0xFFEAF2FF), onSurface = Color(0xFFEAF2FF),
+        error = Color(0xFFFFB4AC), onError = Color(0xFF561D21),
+    )
+}
+
+private fun AppTheme.lightPalette() = when (this) {
+    AppTheme.roseQuartz -> lightColors(
+        primary = Color(0xFFE8A0B0), secondary = Color(0xFFC9B1FF), onPrimary = Color(0xFF4A3F4D),
+        background = Color(0xFFFDF6F0), surface = Color(0xFFFFF0F3),
+        onBackground = Color(0xFF4A3F4D), onSurface = Color(0xFF4A3F4D),
+    )
+    AppTheme.sapphireMist -> lightColors(
+        primary = Color(0xFFA0B8D8), secondary = Color(0xFFB4D4C8), onPrimary = Color(0xFF3A3F4D),
+        background = Color(0xFFF0F4F8), surface = Color(0xFFE8F0F8),
+        onBackground = Color(0xFF3A3F4D), onSurface = Color(0xFF3A3F4D),
+    )
+}
+
+private fun AppTheme.buttonColor() = when (this) {
+    AppTheme.roseQuartz -> Color(0xFFF4C2D0)
+    AppTheme.sapphireMist -> Color(0xFFC2D4E8)
+}
+
+private val usernamePattern = Regex("[a-zA-Z0-9_ -]{2,30}")
+private val genderOptions = listOf(
+    "Unspecified", "Female", "Male", "Non-binary", "Genderfluid", "Agender", "Prefer not to say", "Custom",
+)
+
+@Composable
+private fun Onboarding(
+    theme: AppTheme,
+    changeTheme: (AppTheme) -> Unit,
+    material: TeraMaterial,
+    openImport: () -> Unit,
+    finish: (UserProfile) -> Unit,
+) {
+    var username by rememberSaveable { mutableStateOf("") }
+    var age by rememberSaveable { mutableStateOf("") }
+    var gender by rememberSaveable { mutableStateOf(genderOptions.first()) }
+    var customGender by rememberSaveable { mutableStateOf("") }
+    var pronouns by rememberSaveable { mutableStateOf("") }
+    var sharing by rememberSaveable { mutableStateOf(SharingMode.partial) }
+    var attempted by rememberSaveable { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf(false) }
+
+    val finishInteraction = remember { MutableInteractionSource() }
+    val finishFocused by finishInteraction.collectIsFocusedAsState()
+    val validName = usernamePattern.matches(username.trim())
+    val parsedAge = age.trim().toIntOrNull()
+    val validAge = age.isBlank() || (parsedAge != null && parsedAge in 13..120)
+    val validGender = gender != "Custom" || customGender.trim().length in 1..30
+
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val fieldShape = RoundedCornerShape(if (maxWidth >= 304.dp) 12.dp else 4.dp)
+        val finishShape = RoundedCornerShape(if (maxWidth >= 224.dp) 14.dp else 4.dp)
+        val usesGlass = material == TeraMaterial.Glassmorphism
+        val actionModifier = Modifier.defaultMinSize(minWidth = 160.dp, minHeight = 52.dp)
+        Column(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState()).padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("You", style = MaterialTheme.typography.h4)
+            Text("Set up your local Tera profile.")
+            TextButton(onClick = openImport, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Import Tera backup")
+            }
+            ProfileField("Username *", username, { username = it }, fieldShape,
+                "Use 2–30 letters, numbers, spaces, hyphens, or underscores.".takeIf { attempted && !validName })
+            ProfileField("Age (optional)", age, { age = it }, fieldShape,
+                "Enter an age between 13 and 120.".takeIf { attempted && !validAge }, KeyboardType.Number)
+            Choice("Gender", gender, genderOptions, { it }, { gender = it })
+            if (gender == "Custom") {
+                ProfileField("Custom gender", customGender, { customGender = it }, fieldShape,
+                    "Enter 1–30 characters.".takeIf { attempted && !validGender })
+            }
+            ProfileField("Pronouns (optional)", pronouns, { pronouns = it }, fieldShape)
+            Choice("Theme", theme, AppTheme.entries, { it.label }, changeTheme)
+            Choice("Sharing", sharing, SharingMode.entries, { it.label }, { sharing = it })
+            Text("How comfortable are you sharing fictional partners with others?")
+            if (saveError) ProfileError("Could not save your profile. Check access to the local database and try again.")
+            Button(
+                onClick = {
+                    attempted = true
+                    if (validName && validAge && validGender) {
+                        val resolvedGender = when (gender) {
+                            genderOptions.first() -> null
+                            "Custom" -> customGender.trim()
+                            else -> gender
+                        }
+                        saveError = runCatching {
+                            finish(UserProfile(
+                                username = username.trim(), age = parsedAge, gender = resolvedGender,
+                                pronouns = pronouns.trim().ifEmpty { null }, theme = theme, sharingMode = sharing,
+                            ))
+                        }.isFailure
+                    }
+                },
+                modifier = when {
+                    usesGlass -> actionModifier.liquidGlass(finishShape, theme, !MaterialTheme.colors.isLight, finishFocused)
+                    finishFocused -> actionModifier.border(3.dp, MaterialTheme.colors.onSurface, finishShape)
+                    else -> actionModifier
+                },
+                interactionSource = finishInteraction,
+                shape = finishShape,
+                elevation = if (usesGlass) null else ButtonDefaults.elevation(),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = when {
+                        usesGlass -> Color.Transparent
+                        MaterialTheme.colors.isLight -> theme.buttonColor()
+                        else -> MaterialTheme.colors.primary
+                    },
+                    contentColor = if (usesGlass) MaterialTheme.colors.onSurface else MaterialTheme.colors.onPrimary,
+                ),
+            ) {
+                Text("Finish")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ProfileField(
+    label: String,
+    value: String,
+    change: (String) -> Unit,
+    shape: RoundedCornerShape,
+    error: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+) {
+    OutlinedTextField(
+        value, change, Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        label = { Text(label) },
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 3,
+        isError = error != null,
+        shape = shape,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        colors = TextFieldDefaults.outlinedTextFieldColors(
+            textColor = MaterialTheme.colors.onSurface,
+            backgroundColor = MaterialTheme.colors.surface,
+            focusedBorderColor = MaterialTheme.colors.onSurface,
+            unfocusedBorderColor = MaterialTheme.colors.onSurface.copy(alpha = 0.75f),
+            focusedLabelColor = MaterialTheme.colors.onSurface,
+            unfocusedLabelColor = MaterialTheme.colors.onSurface,
+            cursorColor = MaterialTheme.colors.onSurface,
+        ),
+    )
+    if (error != null) ProfileError(error)
+}
+
+@Composable
+internal fun ProfileError(message: String) {
+    Text(
+        text = message,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colors.error,
+    )
+}
+
+@Composable
+internal fun <T> Choice(
+    label: String,
+    selected: T,
+    options: List<T>,
+    text: (T) -> String,
+    change: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colors
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(4.dp),
+            interactionSource = interaction,
+            border = BorderStroke(if (focused) 3.dp else 1.dp, colors.onSurface),
+            colors = ButtonDefaults.outlinedButtonColors(
+                backgroundColor = colors.surface,
+                contentColor = colors.onSurface,
+            ),
+        ) {
+            Text("$label · ${text(selected)} ▾")
+        }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(onClick = {
+                    expanded = false
+                    change(option)
+                }) { Text(text(option)) }
+            }
+        }
+    }
+}
+
+private enum class DashboardTab(val label: String) {
+    Home("Home"),
+    Partners("Partners"),
+    Lore("Lore"),
+    Profile("Profile"),
+}
+
+@Composable
+private fun Dashboard(
+    profile: UserProfile,
+    theme: AppTheme,
+    mode: ColorMode,
+    material: TeraMaterial,
+    selectTheme: (AppTheme) -> Unit,
+    selectMode: (ColorMode) -> Unit,
+    selectMaterial: (TeraMaterial) -> Unit,
+    handleBack: @Composable (Boolean, () -> Unit) -> Unit,
+    onUpdate: (UserProfile) -> Unit,
+    partners: PartnerStore,
+    lore: LoreStore,
+    openImport: () -> Unit,
+    importRevision: Int,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    photoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
+) {
+    var tab by rememberSaveable { mutableStateOf(DashboardTab.Home) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var addingPartner by rememberSaveable { mutableStateOf(false) }
+    var editingPartner by rememberSaveable { mutableStateOf(false) }
+    var selectedPartner by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    val inPartnerPage = tab == DashboardTab.Partners && (addingPartner || selectedPartner != null)
+    val goToPartnerHub = {
+        addingPartner = false
+        editingPartner = false
+        selectedPartner = null
+    }
+    val openPartner: (String) -> Unit = {
+        addingPartner = false
+        editingPartner = false
+        selectedPartner = it
+    }
+    val addPartner = {
+        tab = DashboardTab.Partners
+        selectedPartner = null
+        addingPartner = true
+    }
+
+    handleBack(tab != DashboardTab.Home) {
+        when {
+            editingPartner -> editingPartner = false
+            inPartnerPage -> goToPartnerHub()
+            settingsOpen -> settingsOpen = false
+            editing -> editing = false
+            else -> tab = DashboardTab.Home
+        }
+    }
+    Scaffold(
+        topBar = {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (settingsOpen) {
+                    TextButton(onClick = { settingsOpen = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("‹ Profile")
+                    }
+                }
+                if (inPartnerPage) {
+                    PartnerAction(
+                        BackIcon,
+                        if (editingPartner) "Back to partner profile" else "Back to partners",
+                        onClick = { if (editingPartner) editingPartner = false else goToPartnerHub() },
+                    )
+                }
+                if (!inPartnerPage || addingPartner || editingPartner) {
+                    Text(
+                        when {
+                            tab == DashboardTab.Home -> "Tera"
+                            addingPartner -> "Add partner"
+                            editingPartner -> "Edit partner"
+                            settingsOpen -> "Settings"
+                            else -> tab.label
+                        },
+                        style = MaterialTheme.typography.h4,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (inPartnerPage && !addingPartner && !editingPartner) {
+                    Spacer(Modifier.weight(1f))
+                    PartnerAction(EditIcon, "Edit partner", onClick = { editingPartner = true })
+                    PartnerAction(
+                        DeleteIcon,
+                        "Delete partner",
+                        tint = MaterialTheme.colors.error,
+                        onClick = { confirmingDelete = true },
+                    )
+                }
+                if (tab == DashboardTab.Profile && !settingsOpen && !editing) {
+                    IconButton(onClick = { settingsOpen = true }) {
+                        Icon(SettingsIcon, contentDescription = "Settings")
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            DashboardNavigation(tab, { destination ->
+                if (destination != tab) {
+                    tab = destination
+                    settingsOpen = false
+                    editing = false
+                    goToPartnerHub()
+                }
+            }, theme, material)
+        },
+    ) { padding ->
+        key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner) {
+            if (tab == DashboardTab.Lore) {
+                LoreScreen(lore, profile.uuid, handleBack, Modifier.padding(padding).fillMaxSize())
+            } else if (tab == DashboardTab.Partners && !inPartnerPage) {
+                key(importRevision) {
+                    PartnerHub(partners, profile.uuid, addPartner, openPartner, decodePhoto, Modifier.padding(padding))
+                }
+            } else {
+                Column(
+                    Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when {
+                        tab == DashboardTab.Home -> key(importRevision) {
+                            HomeContent(profile, theme, partners, addPartner)
+                        }
+                        tab == DashboardTab.Partners -> {
+                            val id = selectedPartner
+                            when {
+                                addingPartner -> PartnerEditor(partners, profile.uuid, decodePhoto, photoPicker, openPartner)
+                                id != null -> PartnerDetail(
+                                    partners, profile.uuid, id, theme, decodePhoto, editingPartner,
+                                    photoPicker = photoPicker, open = openPartner,
+                                )
+                            }
+                        }
+                        settingsOpen -> {
+                            Text("Appearance", style = MaterialTheme.typography.h5)
+                            Choice("Mode", mode, ColorMode.entries, { it.label }, selectMode)
+                            Choice("Palette", theme, AppTheme.entries, { it.label }, selectTheme)
+                            Choice("Material", material, TeraMaterial.entries, { it.label }, selectMaterial)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Backup & restore", style = MaterialTheme.typography.h5)
+                            OutlinedButton(onClick = openImport, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Import Tera backup")
+                            }
+                        }
+                        editing -> EditProfile(profile, decodePhoto, photoPicker, { editing = false }) {
+                            onUpdate(it)
+                            editing = false
+                        }
+                        else -> ViewProfile(profile, theme, decodePhoto) { editing = true }
+                    }
+                }
+            }
+        }
+    }
+    val deletingPartner = selectedPartner
+    if (confirmingDelete && deletingPartner != null) {
+        DeletePartnerDialog(
+            store = partners,
+            userUuid = profile.uuid,
+            id = deletingPartner,
+            dismiss = { confirmingDelete = false },
+            deleted = {
+                confirmingDelete = false
+                goToPartnerHub()
+            },
+        )
+    }
+
+}
+
+@Composable
+internal fun PartnerAction(
+    icon: ImageVector,
+    label: String,
+    tint: Color = MaterialTheme.colors.onSurface,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    IconButton(
+        onClick = onClick,
+        interactionSource = interaction,
+        modifier = Modifier.size(48.dp).clip(CircleShape)
+            .background(colors.surface)
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) tint else colors.onSurface.copy(alpha = 0.32f),
+                CircleShape,
+            ),
+    ) {
+        Icon(icon, contentDescription = label, tint = tint)
+    }
+}
+
+@Composable
+private fun DeletePartnerDialog(
+    store: PartnerStore,
+    userUuid: String,
+    id: String,
+    dismiss: () -> Unit,
+    deleted: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) dismiss() },
+        title = { Text("Delete partner?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("This permanently removes this partner’s profile and photo from Tera.")
+                if (failed) ProfileError("Could not delete this partner. Try again.")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colors.error),
+                onClick = {
+                    busy = true
+                    failed = false
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { store.delete(userUuid, id) } }
+                        busy = false
+                        if (result.isSuccess) deleted() else failed = true
+                    }
+                },
+            ) { Text(if (busy) "Deleting…" else "Delete partner") }
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun EditProfile(
+    profile: UserProfile,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    photoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
+    cancel: () -> Unit,
+    save: (UserProfile) -> Unit,
+) {
+    var username by rememberSaveable { mutableStateOf(profile.username) }
+    var age by rememberSaveable { mutableStateOf(profile.age?.toString().orEmpty()) }
+    var gender by rememberSaveable { mutableStateOf(profile.gender.orEmpty()) }
+    var pronouns by rememberSaveable { mutableStateOf(profile.pronouns.orEmpty()) }
+    var sharing by rememberSaveable { mutableStateOf(profile.sharingMode) }
+    var avatar by rememberSaveable { mutableStateOf(profile.avatar) }
+    var attempted by rememberSaveable { mutableStateOf(false) }
+    var photoError by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf(false) }
+    val choosePhoto = photoPicker { result ->
+        photoError = result.isFailure
+        result.onSuccess { avatar = it }
+    }
+
+    val validName = usernamePattern.matches(username.trim())
+    val parsedAge = age.trim().toIntOrNull()
+    val validAge = age.isBlank() || parsedAge in 13..120
+    val validGender = gender.trim().length <= 30
+    val fieldShape = RoundedCornerShape(12.dp)
+    ProfileAvatar(username, avatar, decodePhoto)
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = choosePhoto, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if (avatar == null) "Add photo" else "Change photo")
+        }
+        if (avatar != null) {
+            TextButton(onClick = {
+                avatar = null
+                photoError = false
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove photo") }
+        }
+    }
+    if (photoError) ProfileError("Could not open that photo. Choose another image.")
+
+    ProfileField("Username *", username, { username = it }, fieldShape,
+        "Use 2–30 letters, numbers, spaces, hyphens, or underscores.".takeIf { attempted && !validName })
+    ProfileField("Age (optional)", age, { age = it }, fieldShape,
+        "Enter an age between 13 and 120.".takeIf { attempted && !validAge }, KeyboardType.Number)
+    ProfileField("Gender (optional)", gender, { gender = it }, fieldShape,
+        "Use no more than 30 characters.".takeIf { attempted && !validGender })
+    ProfileField("Pronouns (optional)", pronouns, { pronouns = it }, fieldShape)
+    Choice("Sharing", sharing, SharingMode.entries, { it.label }, { sharing = it })
+    if (saveError) ProfileError("Could not save your profile. Try again.")
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            attempted = true
+            if (validName && validAge && validGender) {
+                saveError = runCatching {
+                    save(profile.copy(
+                        username = username.trim(),
+                        age = parsedAge,
+                        gender = gender.trim().ifEmpty { null },
+                        pronouns = pronouns.trim().ifEmpty { null },
+                        sharingMode = sharing,
+                        avatar = avatar,
+                    ))
+                }.isFailure
+            }
+        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save") }
+        TextButton(onClick = cancel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+    }
+}
+
+@Composable
+private fun ViewProfile(
+    profile: UserProfile,
+    theme: AppTheme,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    edit: () -> Unit,
+) {
+    val appearance = rememberPortraitAppearance(profile.avatar, theme, MaterialTheme.colors.isLight, decodePhoto)
+    val colors = appearance.colors
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(colors.canvas)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PortraitHero(profile.username, appearance)
+        Text(
+            profile.username,
+            style = MaterialTheme.typography.h4,
+            color = Color(colors.ink),
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+        OutlinedButton(
+            onClick = edit,
+            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                backgroundColor = Color(colors.badge),
+                contentColor = Color(colors.accent),
+            ),
+            border = BorderStroke(1.dp, Color(colors.accent)),
+        ) { Text("Edit profile") }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(colors.panel),
+            contentColor = Color(colors.ink),
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                profile.age?.let { ProfileDetail("Age", it.toString(), Color(colors.label)) }
+                profile.gender?.let { ProfileDetail("Gender", it, Color(colors.label)) }
+                profile.pronouns?.let { ProfileDetail("Pronouns", it, Color(colors.label)) }
+                ProfileDetail("Sharing", profile.sharingMode.label, Color(colors.label))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ProfileAvatar(
+    username: String,
+    avatar: ByteArray?,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    size: Dp = 88.dp,
+    rim: Color = MaterialTheme.colors.onSurface.copy(alpha = 0.65f),
+) {
+    val bitmap = remember(avatar) { avatar?.let { runCatching { decodePhoto(it) }.getOrNull() } }
+    AvatarImage(username, bitmap, size, rim)
+}
+
+@Composable
+internal fun AvatarImage(username: String, bitmap: ImageBitmap?, size: Dp, rim: Color) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(size).clip(CircleShape).background(MaterialTheme.colors.surface)
+                .border(1.dp, rim, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bitmap != null) {
+                Image(bitmap, contentDescription = "Profile photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                val initial = username.trim().firstOrNull()?.uppercase().orEmpty()
+                if (initial.isEmpty()) Icon(ProfileIcon, contentDescription = null)
+                else Text(initial, style = MaterialTheme.typography.h4)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardNavigation(
+    active: DashboardTab,
+    onSelect: (DashboardTab) -> Unit,
+    theme: AppTheme,
+    material: TeraMaterial,
+) {
+    val colors = MaterialTheme.colors
+    val shape = RoundedCornerShape(32.dp)
+    val frame = if (material == TeraMaterial.Glassmorphism) {
+        Modifier.liquidGlass(shape, theme, !colors.isLight)
+    } else {
+        Modifier.background(colors.surface, shape).border(1.dp, colors.primary, shape)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .then(frame).padding(4.dp).selectableGroup(),
+    ) {
+        for (tab in DashboardTab.entries) {
+            val selected = tab == active
+            val interaction = remember { MutableInteractionSource() }
+            val focused by interaction.collectIsFocusedAsState()
+            val tabShape = RoundedCornerShape(28.dp)
+            val focusRing = if (focused) Modifier.border(2.dp, colors.onSurface, tabShape) else Modifier
+            val tint = if (selected) theme.liquidGlassTint(!colors.isLight) else colors.onSurface
+            Column(
+                Modifier.weight(1f).clip(tabShape)
+                    .background(if (selected) colors.surface else Color.Transparent)
+                    .then(focusRing)
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        interactionSource = interaction,
+                        indication = ripple(),
+                        onClick = { onSelect(tab) },
+                    )
+                    .heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    when (tab) {
+                        DashboardTab.Home -> HomeIcon
+                        DashboardTab.Partners -> PartnersIcon
+                        DashboardTab.Lore -> LoreIcon
+                        DashboardTab.Profile -> ProfileIcon
+                    },
+                    contentDescription = null,
+                    tint = tint,
+                )
+                Text(
+                    tab.label,
+                    color = tint,
+                    style = MaterialTheme.typography.caption,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ProfileDetail(label: String, value: String, labelColor: Color = LocalContentColor.current) {
+    Column {
+        Text(label, style = MaterialTheme.typography.subtitle2, color = labelColor)
+        Text(value, style = MaterialTheme.typography.body1)
+    }
+}
+
+@Composable
+private fun HomeContent(profile: UserProfile, theme: AppTheme, partners: PartnerStore, addPartner: () -> Unit) {
+    val empty by produceState(false, profile.uuid) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { partners.list(profile.uuid).isEmpty() }.getOrDefault(false)
+        }
+    }
+    val colors = MaterialTheme.colors
+    val borderColor = if (!colors.isLight) colors.primary.copy(alpha = 0.45f) else when (theme) {
+        AppTheme.roseQuartz -> Color(0xFFE8D5E0)
+        AppTheme.sapphireMist -> Color(0xFFD0D8E8)
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, borderColor),
+        backgroundColor = solidPanelColor(),
+        elevation = 0.dp,
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val greeting = when (LocalTime.now().hour) {
+                in 5..11 -> "Good morning"
+                in 12..16 -> "Good afternoon"
+                in 17..20 -> "Good evening"
+                else -> "Good night"
+            }
+            Text("$greeting, ${profile.username}.", style = MaterialTheme.typography.h5)
+            if (empty) Text("Your constellation is empty.")
+            TextButton(onClick = addPartner, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Add partner")
+            }
+        }
+    }
+}
