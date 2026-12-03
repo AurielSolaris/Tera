@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import tera.Choice
 import tera.ProfileError
 import tera.ProfileField
+import tera.partners.PartnerSummary
 import tera.worlds.World
 
 @Composable
@@ -24,6 +25,7 @@ internal fun LoreDocumentDialog(
     owner: String,
     store: LoreStore,
     worlds: List<World>,
+    partners: List<PartnerSummary>,
     initialWorldId: String?,
     pick: @Composable ((LoreDocumentSource) -> Unit) -> () -> Unit,
     pdf: (ByteArray) -> List<LorePdfPage>,
@@ -32,6 +34,7 @@ internal fun LoreDocumentDialog(
 ) {
     var document by remember { mutableStateOf<LoreDocument?>(null) }
     var selectedWorld by remember { mutableStateOf(initialWorldId) }
+    var selectedPartner by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf("") }
     var split by remember { mutableStateOf(DocumentSplit.Single) }
     var busy by remember { mutableStateOf(false) }
@@ -57,8 +60,8 @@ internal fun LoreDocumentDialog(
         }
     }
     val parsed = document
-    val drafts = remember(parsed, split, selectedWorld, title) {
-        parsed?.drafts(split, selectedWorld, title.trim()).orEmpty()
+    val drafts = remember(parsed, split, selectedWorld, selectedPartner, title) {
+        parsed?.drafts(split, selectedWorld, title.trim()).orEmpty().map { it.copy(partnerId = selectedPartner) }
     }
     AlertDialog(
         onDismissRequest = { if (!busy) close() },
@@ -73,10 +76,10 @@ internal fun LoreDocumentDialog(
                     if (parsed.splitOptions.size > 1) {
                         Choice("Import as", split, parsed.splitOptions, { it.label }, { split = it })
                     }
-                    if (worlds.isNotEmpty()) {
-                        Choice("World", worlds.firstOrNull { it.id == selectedWorld }, listOf(null) + worlds,
-                            { it?.name ?: "Freestanding" }, { selectedWorld = it?.id })
-                    }
+                    LoreAssignments(
+                        worlds, partners, selectedWorld, selectedPartner,
+                        { selectedWorld = it }, { selectedPartner = it },
+                    )
                     Text(if (drafts.size == 1) "1 entry" else "${drafts.size} entries")
                     drafts.take(5).forEach { Text(it.title) }
                 }

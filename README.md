@@ -2,7 +2,7 @@
 
 Tera is a private, offline-first space for keeping profiles of fictional partners, found family, idols, and alternate selves, and for writing the lore that connects them. Tera (तेरा) means “yours” in Hindi and is also the number 13.
 
-This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.2.0-beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
+This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.2.1-Beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
 
 ## What you can do today
 
@@ -31,7 +31,7 @@ During beta, the Android rewrite uses application ID `app.auriel.tera.compose` s
 
 ## Worlds and document import
 
-Open **Lore → Create world** to name a world and optionally add a description and notes. Open the world to link existing partners, write lore, or import a document. Existing lore can be assigned to a world from its editor. Deleting a world releases its character and lore links while keeping the records themselves.
+Open **Lore → Create world** to name a world and optionally add a description, notes, profile photo, and background. Open the world to link characters, write lore, import a document, or add existing lore without a world. The lore editor and document importer let you select a world, a character, both, or neither. Deleting a world releases its character and lore links while keeping the records themselves.
 
 The **Import document** action accepts Markdown, text, PDF, and DOCX files up to 20 MB. Review the imported title and choose a world before saving. Markdown can split at headings, and text-based PDFs can split into individual pages. PDF and DOCX import extract text. Markdown keeps the source formatting for rendering and editing.
 

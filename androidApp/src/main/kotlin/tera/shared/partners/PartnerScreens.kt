@@ -31,6 +31,8 @@ import tera.Choice
 import tera.ProfileAvatar
 import tera.ProfileError
 import tera.ProfileField
+import tera.lore.LoreEntry
+import tera.lore.LoreStore
 import tera.worlds.World
 import tera.worlds.WorldStore
 
@@ -182,6 +184,8 @@ internal fun PartnerDetail(
     open: (String) -> Unit,
     worlds: WorldStore,
     openWorld: (String) -> Unit,
+    lore: LoreStore,
+    openLore: (String) -> Unit,
 ) {
     var retry by remember { mutableIntStateOf(0) }
     val result by produceState<Result<Partner?>?>(null, userUuid, id, retry) {
@@ -207,6 +211,17 @@ internal fun PartnerDetail(
                 linked.forEach { world ->
                     OutlinedButton(onClick = { openWorld(world.id) }, modifier = Modifier.fillMaxWidth()) {
                         Text(world.name)
+                    }
+                }
+            }
+            val loreEntries by produceState<List<LoreEntry>>(emptyList(), id, userUuid) {
+                value = withContext(Dispatchers.IO) { runCatching { lore.listForPartner(userUuid, id) }.getOrDefault(emptyList()) }
+            }
+            if (loreEntries.isNotEmpty()) {
+                Text("Lore", style = MaterialTheme.typography.h5)
+                loreEntries.forEach { entry ->
+                    OutlinedButton(onClick = { openLore(entry.id) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(entry.title)
                     }
                 }
             }

@@ -13,6 +13,7 @@ import java.nio.file.Path
 import java.sql.DriverManager
 import tera.lore.SqlLoreStore
 import tera.lore.createLoreTable
+import tera.lore.addLorePartnerColumn
 import tera.partners.createPartnersTable
 import tera.worlds.SqlWorldStore
 import tera.worlds.addLoreWorldColumn
@@ -43,6 +44,12 @@ fun main() {
                         }
                         if ("world_id" !in names) statement.executeUpdate(addLoreWorldColumn)
                         if ("source_file" !in names) statement.executeUpdate("ALTER TABLE lores ADD COLUMN source_file TEXT")
+                        if ("partner_id" !in names) statement.executeUpdate(addLorePartnerColumn)
+                        val worldColumns = statement.executeQuery("PRAGMA table_info(worlds)").use { rows ->
+                            buildSet { while (rows.next()) add(rows.getString("name")) }
+                        }
+                        if ("avatar" !in worldColumns) statement.executeUpdate("ALTER TABLE worlds ADD COLUMN avatar BLOB")
+                        if ("background" !in worldColumns) statement.executeUpdate("ALTER TABLE worlds ADD COLUMN background BLOB")
                         statement.executeUpdate(createWorldLinksTable)
                     }
                     database.commit()

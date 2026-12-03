@@ -441,6 +441,7 @@ private fun Dashboard(
     var selectedPartner by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var requestedWorld by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedLore by rememberSaveable { mutableStateOf<String?>(null) }
     var returnToWorld by rememberSaveable { mutableStateOf<String?>(null) }
     val inPartnerPage = tab == DashboardTab.Partners && (addingPartner || selectedPartner != null)
     val goToPartnerHub = {
@@ -457,6 +458,7 @@ private fun Dashboard(
     val openWorld: (String) -> Unit = { id ->
         goToPartnerHub()
         requestedWorld = id
+        requestedLore = null
         tab = DashboardTab.Lore
     }
     val leavePartnerPage = {
@@ -534,6 +536,7 @@ private fun Dashboard(
                     settingsOpen = false
                     editing = false
                     requestedWorld = null
+                    requestedLore = null
                     goToPartnerHub()
                 }
             }, theme, material)
@@ -542,7 +545,7 @@ private fun Dashboard(
         key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner) {
             if (tab == DashboardTab.Lore) {
                 LoreScreen(
-                    lore, worlds, partners, profile.uuid, requestedWorld,
+                    lore, worlds, partners, profile.uuid, requestedWorld, requestedLore,
                     openPartner = { partnerId, worldId ->
                         returnToWorld = worldId
                         tab = DashboardTab.Partners
@@ -550,6 +553,8 @@ private fun Dashboard(
                     },
                     pickDocument = pickLoreDocument,
                     extractPdf = extractLorePdf,
+                    decodePhoto = decodePhoto,
+                    photoPicker = photoPicker,
                     handleBack = handleBack,
                     modifier = Modifier.padding(padding).fillMaxSize(),
                 )
@@ -577,6 +582,13 @@ private fun Dashboard(
                                     partners, profile.uuid, id, theme, decodePhoto, editingPartner,
                                     photoPicker = photoPicker, open = openPartner,
                                     worlds = worlds, openWorld = openWorld,
+                                    lore = lore,
+                                    openLore = { entryId ->
+                                        goToPartnerHub()
+                                        requestedWorld = null
+                                        requestedLore = entryId
+                                        tab = DashboardTab.Lore
+                                    },
                                 )
                             }
                         }

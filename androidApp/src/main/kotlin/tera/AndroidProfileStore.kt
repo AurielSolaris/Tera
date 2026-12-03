@@ -13,8 +13,9 @@ import tera.worlds.addLoreWorldColumn
 import tera.worlds.createWorldLinksTable
 import tera.worlds.createWorldsTable
 import tera.lore.createLoreTable
+import tera.lore.addLorePartnerColumn
 
-class AndroidProfileStore(context: Context) : SQLiteOpenHelper(context, "tera.sqlite", null, 5) {
+class AndroidProfileStore(context: Context) : SQLiteOpenHelper(context, "tera.sqlite", null, 6) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -58,6 +59,11 @@ class AndroidProfileStore(context: Context) : SQLiteOpenHelper(context, "tera.sq
             db.execSQL(createWorldLinksTable)
             db.execSQL(createHomePartnerTable)
         }
+        if (oldVersion == 5) {
+            db.execSQL("ALTER TABLE worlds ADD COLUMN avatar BLOB")
+            db.execSQL("ALTER TABLE worlds ADD COLUMN background BLOB")
+        }
+        if (oldVersion in 4..5) db.execSQL(addLorePartnerColumn)
     }
 
     fun load(): UserProfile? = readableDatabase.rawQuery(

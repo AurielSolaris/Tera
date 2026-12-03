@@ -9,6 +9,8 @@ data class World(
     val subtitle: String? = null,
     val description: String = "",
     val notes: String = "",
+    val avatar: ByteArray? = null,
+    val background: ByteArray? = null,
 )
 
 interface WorldStore {
@@ -28,7 +30,9 @@ internal const val createWorldsTable = """
         name TEXT NOT NULL,
         subtitle TEXT,
         description TEXT NOT NULL,
-        notes TEXT NOT NULL
+        notes TEXT NOT NULL,
+        avatar BLOB,
+        background BLOB
     )
 """
 internal const val createWorldLinksTable = """
@@ -42,18 +46,18 @@ internal const val addLoreWorldColumn = "ALTER TABLE lores ADD COLUMN world_id T
 
 internal class SqlWorldStore(private val open: () -> ImportDatabase) : WorldStore {
     override fun list(owner: String): List<World> = read(
-        "SELECT id, name, subtitle, '' AS description, '' AS notes FROM worlds WHERE user_uuid = ? ORDER BY name COLLATE NOCASE",
+        "SELECT id, name, subtitle, '' AS description, '' AS notes, NULL AS avatar, NULL AS background FROM worlds WHERE user_uuid = ? ORDER BY name COLLATE NOCASE",
         listOf(owner),
     )
 
     override fun load(owner: String, id: String): World? = read(
-        "SELECT id, name, subtitle, description, notes FROM worlds WHERE user_uuid = ? AND id = ?",
+        "SELECT id, name, subtitle, description, notes, avatar, background FROM worlds WHERE user_uuid = ? AND id = ?",
         listOf(owner, id),
     ).singleOrNull()
 
     override fun forPartner(owner: String, partnerId: String): List<World> = read(
         """
-        SELECT w.id, w.name, w.subtitle, '' AS description, '' AS notes FROM worlds w
+        SELECT w.id, w.name, w.subtitle, '' AS description, '' AS notes, NULL AS avatar, NULL AS background FROM worlds w
         JOIN world_partners link ON link.world_id = w.id
         WHERE w.user_uuid = ? AND link.partner_id = ? ORDER BY w.name COLLATE NOCASE
         """.trimIndent(), listOf(owner, partnerId),
@@ -68,6 +72,8 @@ internal class SqlWorldStore(private val open: () -> ImportDatabase) : WorldStor
                     subtitle = row.text("subtitle"),
                     description = row.text("description").orEmpty(),
                     notes = row.text("notes").orEmpty(),
+                    avatar = row.blob("avatar"),
+                    background = row.blob("background"),
                 ))
             }
         }
@@ -113,10 +119,13 @@ internal class SqlWorldStore(private val open: () -> ImportDatabase) : WorldStor
         open().use { database ->
             check(database.insert(
                 """
-                INSERT INTO worlds (id, user_uuid, name, subtitle, description, notes) VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO worlds (id, user_uuid, name, subtitle, description, notes, avatar, background)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET name = excluded.name, subtitle = excluded.subtitle,
-                    description = excluded.description, notes = excluded.notes WHERE worlds.user_uuid = excluded.user_uuid
-                """.trimIndent(), listOf(world.id, owner, world.name, world.subtitle, world.description, world.notes),
+                    description = excluded.description, notes = excluded.notes, avatar = excluded.avatar,
+                    background = excluded.background WHERE worlds.user_uuid = excluded.user_uuid
+                """.trimIndent(),
+                listOf(world.id, owner, world.name, world.subtitle, world.description, world.notes, world.avatar, world.background),
             ))
         }
     }

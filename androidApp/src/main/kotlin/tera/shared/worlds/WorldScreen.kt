@@ -1,5 +1,7 @@
 package tera.worlds
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,6 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -17,6 +23,7 @@ import tera.BackIcon
 import tera.DeleteIcon
 import tera.EditIcon
 import tera.PartnerAction
+import tera.ProfileAvatar
 import tera.ProfileError
 import tera.ProfileField
 import tera.lore.LoreEntry
@@ -40,10 +47,13 @@ internal fun WorldScreen(
     openLore: (String) -> Unit,
     importLore: () -> Unit,
     openPartner: (String) -> Unit,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    photoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
     modifier: Modifier,
 ) {
     var editing by rememberSaveable(worldId) { mutableStateOf(worldId == null) }
     var choosingLinks by rememberSaveable { mutableStateOf(false) }
+    var choosingLore by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -67,6 +77,7 @@ internal fun WorldScreen(
             error = null
             when {
                 choosingLinks -> choosingLinks = false
+                choosingLore -> choosingLore = false
                 editing && worldId != null -> editing = false
                 else -> close()
             }
@@ -93,7 +104,7 @@ internal fun WorldScreen(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PartnerAction(BackIcon, "Back", onClick = back)
             Spacer(Modifier.weight(1f))
-            if (data != null && !editing && !choosingLinks) {
+            if (data != null && !editing && !choosingLinks && !choosingLore) {
                 PartnerAction(EditIcon, "Edit world", onClick = { editing = true })
                 PartnerAction(DeleteIcon, "Delete world", MaterialTheme.colors.error, onClick = { confirmingDelete = true })
             }
@@ -106,7 +117,7 @@ internal fun WorldScreen(
                 TextButton(onClick = { revision++ }) { Text("Retry") }
             }
             worldId != null && data == null -> Text("This world could not be found.")
-            editing -> WorldEditor(data?.world, busy) { world ->
+            editing -> WorldEditor(data?.world, busy, decodePhoto, photoPicker) { world ->
                 update("Could not save this world.", { worlds.save(owner, world) }) {
                     editing = false
                     changed(world.id)
@@ -133,7 +144,38 @@ internal fun WorldScreen(
                 }
                 OutlinedButton(onClick = back, enabled = !busy) { Text("Done") }
             }
+            data != null && choosingLore -> {
+                Text("Add existing lore", style = MaterialTheme.typography.h5)
+                val available by produceState<Result<List<LoreEntry>>?>(null, owner, revision) {
+                    value = withContext(Dispatchers.IO) { runCatching { lore.listUnassigned(owner) } }
+                }
+                val ready = available
+                when {
+                    ready == null -> Text("Loading lore…")
+                    ready.isFailure -> {
+                        ProfileError("Could not load lore without a world.")
+                        TextButton(onClick = { revision++ }) { Text("Retry") }
+                    }
+                    else -> {
+                        val entries = ready.getOrThrow()
+                        if (entries.isEmpty()) Text("No lore without a world is available.")
+                        entries.forEach { entry ->
+                            OutlinedButton(
+                                onClick = {
+                                    update("Could not add this lore to the world.", {
+                                        lore.assignWorld(owner, entry.id, data.world.id)
+                                    })
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) { Text("Add ${entry.title}") }
+                        }
+                    }
+                }
+                OutlinedButton(onClick = back, enabled = !busy) { Text("Done") }
+            }
             data != null -> {
+                WorldArtwork(data.world.name, data.world.avatar, data.world.background, decodePhoto)
                 Text(data.world.name, style = MaterialTheme.typography.h4)
                 data.world.subtitle?.let { Text(it, style = MaterialTheme.typography.subtitle1) }
                 if (data.world.description.isNotBlank()) Text(data.world.description)
@@ -153,6 +195,7 @@ internal fun WorldScreen(
                 Text("Lore", style = MaterialTheme.typography.h5)
                 Button(onClick = writeLore) { Text("Write lore") }
                 OutlinedButton(onClick = importLore) { Text("Import document") }
+                OutlinedButton(onClick = { choosingLore = true }) { Text("Add existing lore") }
                 if (data.lore.isEmpty()) Text("No lore is linked to this world yet.")
                 data.lore.forEach {
                     OutlinedButton(onClick = { openLore(it.id) }, modifier = Modifier.fillMaxWidth()) { Text(it.title) }
@@ -185,12 +228,43 @@ internal fun WorldScreen(
 }
 
 @Composable
-private fun WorldEditor(initial: World?, busy: Boolean, save: (World) -> Unit) {
+private fun WorldEditor(
+    initial: World?,
+    busy: Boolean,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+    photoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
+    save: (World) -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
     var subtitle by rememberSaveable { mutableStateOf(initial?.subtitle.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(initial?.description.orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(initial?.notes.orEmpty()) }
     var attempted by rememberSaveable { mutableStateOf(false) }
+    var avatarChanged by rememberSaveable { mutableStateOf(false) }
+    var backgroundChanged by rememberSaveable { mutableStateOf(false) }
+    var avatarDraft by rememberSaveable { mutableStateOf<ByteArray?>(null) }
+    var backgroundDraft by rememberSaveable { mutableStateOf<ByteArray?>(null) }
+    var photoError by remember { mutableStateOf<String?>(null) }
+    val avatar = if (avatarChanged) avatarDraft else initial?.avatar
+    val background = if (backgroundChanged) backgroundDraft else initial?.background
+    val pickAvatar = photoPicker { result ->
+        result.onSuccess {
+            avatarDraft = it
+            avatarChanged = true
+            photoError = null
+        }.onFailure {
+            photoError = "Could not open the profile photo."
+        }
+    }
+    val pickBackground = photoPicker { result ->
+        result.onSuccess {
+            backgroundDraft = it
+            backgroundChanged = true
+            photoError = null
+        }.onFailure {
+            photoError = "Could not open the background image."
+        }
+    }
     val shape = RoundedCornerShape(12.dp)
     val validName = name.trim().length in 1..100
     val validDescription = remember(description) { worldWords.findAll(description).take(1001).count() <= 1000 }
@@ -200,6 +274,35 @@ private fun WorldEditor(initial: World?, busy: Boolean, save: (World) -> Unit) {
     ProfileField("Name *", name, { name = it }, shape,
         "Enter a name with 1–100 characters.".takeIf { attempted && !validName })
     ProfileField("Subtitle (optional)", subtitle, { subtitle = it }, shape)
+    if (avatar != null || background != null) WorldArtwork(name, avatar, background, decodePhoto)
+    Text("World images", style = MaterialTheme.typography.h6)
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = pickAvatar, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if (avatar == null) "Add profile photo" else "Change profile photo")
+        }
+        if (avatar != null) {
+            TextButton(onClick = {
+                avatarDraft = null
+                avatarChanged = true
+                photoError = null
+            }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove profile photo") }
+        }
+    }
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = pickBackground, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if (background == null) "Add background" else "Change background")
+        }
+        if (background != null) {
+            TextButton(onClick = {
+                backgroundDraft = null
+                backgroundChanged = true
+                photoError = null
+            }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove background") }
+        }
+    }
+    photoError?.let { ProfileError(it) }
     ProfileField("Description", description, { description = it }, shape,
         "Keep the description within 1,000 words.".takeIf { attempted && !validDescription }, singleLine = false)
     ProfileField("Notes", notes, { notes = it }, shape,
@@ -209,8 +312,29 @@ private fun WorldEditor(initial: World?, busy: Boolean, save: (World) -> Unit) {
         if (validName && validDescription && validNotes) {
             val entry = initial ?: World(name = name.trim())
             save(entry.copy(name = name.trim(), subtitle = subtitle.trim().ifEmpty { null },
-                description = description.trim(), notes = notes.trim()))
+                description = description.trim(), notes = notes.trim(), avatar = avatar, background = background))
         }
     }) { Text(if (busy) "Saving…" else "Save world") }
 }
+@Composable
+private fun WorldArtwork(
+    name: String,
+    avatar: ByteArray?,
+    background: ByteArray?,
+    decodePhoto: (ByteArray) -> ImageBitmap?,
+) {
+    val cover = remember(background) { background?.let { runCatching { decodePhoto(it) }.getOrNull() } }
+    val colors = MaterialTheme.colors
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(listOf(colors.surface, colors.primary.copy(alpha = 0.28f)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (cover != null) {
+            Image(cover, "World background", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        if (avatar != null || cover == null) ProfileAvatar(name, avatar, decodePhoto, size = 72.dp)
+    }
+}
+
 private val worldWords = Regex("\\S+")
