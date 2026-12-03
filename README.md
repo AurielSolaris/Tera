@@ -4,6 +4,28 @@ Tera is a private, offline-first space for keeping profiles of fictional partner
 
 This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.3.0-Beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
 
+## Android screenshots
+
+<p>
+  <img src="screenshots/framed/01-home.webp" width="220" alt="Tera Home with Uriel starred">
+  <img src="screenshots/framed/rose-quartz-light.webp" width="220" alt="Partners grid with Saber and Uriel">
+  <img src="screenshots/framed/05-world.webp" width="220" alt="The Dawn Archive world profile">
+</p>
+
+See [Saber’s profile](screenshots/framed/03-character-profile.webp), the [Lore library](screenshots/framed/04-lore.webp), a [lore entry](screenshots/framed/06-lore-entry.webp), [Deb’s profile](screenshots/framed/07-profile.webp), and [Alarms](screenshots/framed/08-alarms.webp).
+
+### Themes and appearance
+
+<p>
+  <img src="screenshots/framed/rose-quartz-dark.webp" width="220" alt="Rose Quartz in dark mode">
+  <img src="screenshots/framed/sapphire-mist-light.webp" width="220" alt="Sapphire Mist in light mode">
+  <img src="screenshots/framed/sapphire-mist-dark.webp" width="220" alt="Sapphire Mist in dark mode">
+</p>
+
+The Partners grid above shows Rose Quartz in light mode. [Appearance settings](screenshots/framed/09-appearance-settings.webp) let you change the palette, mode, and material. See [Sapphire Mist in dark mode with Glassmorphism](screenshots/framed/sapphire-mist-dark-glassmorphism.webp).
+
+The [original Android captures](screenshots/) are available as PNGs. The previews use [Google’s Pixel 7 device artwork from Android Studio](https://android.googlesource.com/platform/tools/adt/idea/%2B/refs/heads/mirror-goog-studio-main/artwork/resources/device-art-resources/).
+
 ## What you can do today
 
 - **Home.** See a greeting and the one partner you choose to star. Starring another partner moves the Home spot to them.
