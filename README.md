@@ -2,18 +2,19 @@
 
 Tera is a private, offline-first space for keeping profiles of fictional partners, found family, idols, and alternate selves, and for writing the lore that connects them. Tera (तेरा) means “yours” in Hindi and is also the number 13.
 
-This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.2.1-Beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
+This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.3.0-Beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
 
 ## What you can do today
 
 - **Home.** See a greeting and the one partner you choose to star. Starring another partner moves the Home spot to them.
-- **Partners.** Browse a two-column card grid with full-width photos, relationship labels, and About previews of up to 50 words. Open a partner to view or edit their profile. Choose from six built-in relationship types and add a custom display label, anniversary, and optional identity details. Deleting a partner requires confirmation.
+- **Alarms.** Open Manage alarms beneath the pinned character to set one-time or repeating alarms and optionally assign several characters. Home lists alarms due in less than 30 minutes. Android supports exact alarms with the required system permissions, three bundled tones, and adjustable MP3 clips up to 10 seconds. Desktop alarms ring while Tera is open.
+- **Partners.** Browse a two-column card grid with full-width photos, relationship labels, and About previews of up to 50 words. Open a partner to view or edit their profile. Choose from six built-in relationship types and add a custom display label, anniversary, and optional identity details. Deleting a partner requires confirmation. Search the grid with fuzzy matching or regular expressions. Link alternate selves from the Soul Sisters, Soul Brothers, or Soul Siblings panel and search your linked profiles there.
 - **Lore and worlds.** Create and manage worlds from Lore, link characters, and write lore that belongs to a world or stands on its own. Entries support paragraphs, bullets, and Markdown. Import Markdown, plain text, text-based PDF, and DOCX files.
 - **Profile.** View your personal details or edit them together. Add, replace, or remove your profile photo. Settings are available from the icon in the Profile header.
 - **Appearance.** Choose Rose Quartz or Sapphire Mist, Light or Dark mode, and Solid or Glassmorphism. Profile photos supply accent colors for portrait headers, rings, and detail panels. Tera adjusts those colors against the rendered backgrounds for readable text and controls. Headings use EB Garamond, and body text and controls use Open Sans. Both fonts are bundled for offline use.
 - **Import.** Bring over a profile and partner records from a Flutter Tera backup or standalone SQLite snapshot.
 
-Legacy lore import from Flutter backups, alt-self management, the Journey tracker, alarms, gallery management, messaging, and full backup export are planned parts of the port.
+Legacy lore import from Flutter backups, the Journey tracker, gallery management, messaging, and full backup export are planned parts of the port.
 
 ## Import from Flutter Tera
 

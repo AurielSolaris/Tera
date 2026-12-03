@@ -11,6 +11,9 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import java.nio.file.Path
 import java.sql.DriverManager
+import tera.alarms.AlarmStore
+import tera.alarms.createAlarmsTable
+import tera.alarms.createAlarmPartnersTable
 import tera.lore.SqlLoreStore
 import tera.lore.createLoreTable
 import tera.lore.addLorePartnerColumn
@@ -37,6 +40,8 @@ fun main() {
                     database.autoCommit = false
                     database.createStatement().use { statement ->
                         statement.executeUpdate(createPartnersTable)
+                        statement.executeUpdate(createAlarmsTable)
+                        statement.executeUpdate(createAlarmPartnersTable)
                         statement.executeUpdate(createWorldsTable)
                         statement.executeUpdate(createLoreTable)
                         val names = statement.executeQuery("PRAGMA table_info(lores)").use { rows ->
@@ -63,6 +68,7 @@ fun main() {
             throw error
         }
     }
+    val alarms = AlarmStore(openLibrary)
     val lore = SqlLoreStore(openLibrary)
     val worlds = SqlWorldStore(openLibrary)
     val backupImporter = DesktopBackupImporter(path)
@@ -80,6 +86,10 @@ fun main() {
                 store::create,
                 onUpdate = store::update,
                 partners = partners,
+                alarms = alarms,
+                alarmControls = { androidx.compose.material.Text("Desktop alarms ring while Tera is open.") },
+                alarmTonePicker = { tone, select -> DesktopAlarmTonePicker(tone, select) },
+                alarmMonitor = { DesktopAlarmMonitor(alarms, it) },
                 lore = lore,
                 worlds = worlds,
                 pickLoreDocument = { onFile -> rememberLoreDocumentPicker(onFile) },

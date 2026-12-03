@@ -4,6 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import tera.partners.Partner
+import tera.partners.soulSisterIds
+import tera.partners.soulSisterLabel as loadSoulSisterLabel
+import tera.partners.saveSoulSisterLabel
+import tera.partners.linkSoulSisters
+import tera.partners.unlinkSoulSister as removeSoulSister
 import tera.partners.PartnerStore
 import tera.partners.PartnerSummary
 import tera.partners.RelationshipType
@@ -26,6 +31,7 @@ class AndroidPartnerStore(private val context: Context) : PartnerStore {
                             rows.getString(0),
                             rows.getString(1),
                             rows.getString(3) ?: RelationshipType.fromId(rows.getInt(2)).label,
+                            rows.getString(4),
                         ))
                     }
                 }
@@ -77,6 +83,26 @@ class AndroidPartnerStore(private val context: Context) : PartnerStore {
             val changed = store.writableDatabase.delete("partners", "user_uuid = ? AND id = ?", arrayOf(userUuid, id))
             check(changed == 1) { "Could not delete this partner." }
         }
+    }
+
+    override fun soulSisters(userUuid: String, id: String): Set<String> = AndroidProfileStore(context).use {
+        soulSisterIds(AndroidImportDatabase(it.readableDatabase, false), userUuid, id)
+    }
+
+    override fun soulSisterLabel(userUuid: String, id: String): String? = AndroidProfileStore(context).use {
+        loadSoulSisterLabel(AndroidImportDatabase(it.readableDatabase, false), userUuid, id)
+    }
+
+    override fun setSoulSisterLabel(userUuid: String, id: String, label: String?) {
+        AndroidProfileStore(context).use { saveSoulSisterLabel(AndroidImportDatabase(it.writableDatabase, false), userUuid, id, label) }
+    }
+
+    override fun linkSoulSister(userUuid: String, id: String, alternateId: String) {
+        AndroidProfileStore(context).use { linkSoulSisters(AndroidImportDatabase(it.writableDatabase, false), userUuid, id, alternateId) }
+    }
+
+    override fun unlinkSoulSister(userUuid: String, id: String) {
+        AndroidProfileStore(context).use { removeSoulSister(AndroidImportDatabase(it.writableDatabase, false), userUuid, id) }
     }
 
     override fun starred(userUuid: String): String? = AndroidProfileStore(context).use {

@@ -20,8 +20,8 @@ android {
         applicationId = "app.auriel.tera.compose"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.1-beta"
+        versionCode = 4
+        versionName = "0.3.0-beta"
     }
 
     if (signingPropertiesFile != null) {
@@ -65,6 +65,7 @@ android {
 dependencies {
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("com.google.code.gson:gson:2.13.1")
+    implementation("com.google.re2j:re2j:1.8")
     implementation("org.commonmark:commonmark:0.26.0")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("androidx.compose.material:material:1.9.3")

@@ -1,10 +1,17 @@
 package tera
 
 import tera.partners.Partner
+import tera.partners.soulSisterIds
+import tera.partners.soulSisterLabel as loadSoulSisterLabel
+import tera.partners.saveSoulSisterLabel
+import tera.partners.linkSoulSisters
+import tera.partners.unlinkSoulSister as removeSoulSister
 import tera.partners.PartnerStore
 import tera.partners.PartnerSummary
 import tera.partners.RelationshipType
 import tera.partners.createPartnersTable
+import tera.partners.createSoulSistersTable
+import tera.partners.createSoulSisterLabelsTable
 import tera.partners.partnerColumns
 import tera.partners.partnerSummaryQuery
 import tera.partners.createHomePartnerTable
@@ -23,6 +30,8 @@ class DesktopPartnerStore(private val path: Path) : PartnerStore {
                 statement.execute("PRAGMA foreign_keys = ON")
                 statement.executeUpdate(createPartnersTable)
                 statement.executeUpdate(createHomePartnerTable)
+                statement.executeUpdate(createSoulSistersTable)
+                statement.executeUpdate(createSoulSisterLabelsTable)
             }
             action(database)
         }
@@ -38,6 +47,7 @@ class DesktopPartnerStore(private val path: Path) : PartnerStore {
                             rows.getString("title"),
                             rows.getString("relationship_label")
                                 ?: RelationshipType.fromId(rows.getInt("relationship_type_id")).label,
+                            rows.getString("search_details"),
                         ))
                     }
                 }
@@ -94,6 +104,26 @@ class DesktopPartnerStore(private val path: Path) : PartnerStore {
                 check(statement.executeUpdate() == 1) { "Could not delete this partner." }
             }
         }
+    }
+
+    override fun soulSisters(userUuid: String, id: String): Set<String> = withDatabase {
+        soulSisterIds(JdbcImportDatabase(it), userUuid, id)
+    }
+
+    override fun soulSisterLabel(userUuid: String, id: String): String? = withDatabase {
+        loadSoulSisterLabel(JdbcImportDatabase(it), userUuid, id)
+    }
+
+    override fun setSoulSisterLabel(userUuid: String, id: String, label: String?) {
+        withDatabase { saveSoulSisterLabel(JdbcImportDatabase(it), userUuid, id, label) }
+    }
+
+    override fun linkSoulSister(userUuid: String, id: String, alternateId: String) {
+        withDatabase { linkSoulSisters(JdbcImportDatabase(it), userUuid, id, alternateId) }
+    }
+
+    override fun unlinkSoulSister(userUuid: String, id: String) {
+        withDatabase { removeSoulSister(JdbcImportDatabase(it), userUuid, id) }
     }
 
     override fun starred(userUuid: String): String? = withDatabase { database ->

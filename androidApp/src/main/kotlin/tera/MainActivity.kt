@@ -31,6 +31,7 @@ import tera.materials.TeraMaterial
 
 class MainActivity : ComponentActivity() {
     private class IncomingBackup(val uri: Uri, val open: () -> InputStream)
+    private var alarmPermissionRevision by mutableStateOf(0)
     private var incomingBackup by mutableStateOf<IncomingBackup?>(null)
 
     @OptIn(ExperimentalTextApi::class)
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
         }
         val partners = AndroidPartnerStore(applicationContext)
         val openLibrary = { AndroidImportDatabase(AndroidProfileStore(applicationContext).writableDatabase, true) }
+        val alarms = androidAlarmStore(applicationContext)
         val lore = SqlLoreStore(openLibrary)
         val worlds = SqlWorldStore(openLibrary)
         val backupImporter = AndroidBackupImporter(applicationContext)
@@ -59,6 +61,13 @@ class MainActivity : ComponentActivity() {
                 onSave = { profile -> AndroidProfileStore(applicationContext).use { it.create(profile) } },
                 onUpdate = { profile -> AndroidProfileStore(applicationContext).use { it.update(profile) } },
                 partners = partners,
+                alarms = alarms,
+                alarmsChanged = { refreshAndroidAlarms(applicationContext, reset = true) },
+                alarmControls = {
+                    androidx.compose.runtime.key(alarmPermissionRevision) { AndroidAlarmControls(this) }
+                },
+                alarmTonePicker = { tone, select -> AndroidAlarmTonePicker(this, tone, select) },
+                alarmTimePicker = { time, select -> AndroidAlarmTimePicker(this, time, select) },
                 lore = lore,
                 worlds = worlds,
                 pickLoreDocument = { onFile -> rememberLoreDocumentPicker(onFile) },
@@ -90,6 +99,12 @@ class MainActivity : ComponentActivity() {
                 handleBack = { enabled, onBack -> BackHandler(enabled, onBack) },
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        alarmPermissionRevision++
+        refreshAndroidAlarms(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

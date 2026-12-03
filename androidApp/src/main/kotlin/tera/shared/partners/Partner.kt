@@ -38,6 +38,7 @@ data class PartnerSummary(
     val id: String,
     val title: String,
     val relationshipTitle: String,
+    val searchDetails: String,
 )
 
 interface PartnerStore {
@@ -46,12 +47,19 @@ interface PartnerStore {
     fun create(userUuid: String, partner: Partner)
     fun update(userUuid: String, partner: Partner)
     fun delete(userUuid: String, id: String)
+    fun soulSisters(userUuid: String, id: String): Set<String>
+    fun soulSisterLabel(userUuid: String, id: String): String?
+    fun setSoulSisterLabel(userUuid: String, id: String, label: String?)
+    fun linkSoulSister(userUuid: String, id: String, alternateId: String)
+    fun unlinkSoulSister(userUuid: String, id: String)
     fun starred(userUuid: String): String?
     fun setStarred(userUuid: String, id: String, starred: Boolean)
 }
 
 internal const val partnerSummaryQuery = """
-    SELECT id, COALESCE(display_name, name) AS title, relationship_type_id, relationship_label
+    SELECT id, COALESCE(display_name, name) AS title, relationship_type_id, relationship_label,
+        name || ' ' || COALESCE(race, '') || ' ' || COALESCE(gender, '') || ' ' ||
+        COALESCE(pronouns, '') || ' ' || COALESCE(age, '') AS search_details
     FROM partners WHERE user_uuid = ? ORDER BY name COLLATE NOCASE, created_at, id
 """
 internal const val partnerColumns =

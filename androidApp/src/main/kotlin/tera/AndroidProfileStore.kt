@@ -5,9 +5,13 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import tera.AppTheme
+import tera.alarms.createAlarmsTable
+import tera.alarms.createAlarmPartnersTable
 import tera.SharingMode
 import tera.UserProfile
 import tera.partners.createPartnersTable
+import tera.partners.createSoulSistersTable
+import tera.partners.createSoulSisterLabelsTable
 import tera.partners.createHomePartnerTable
 import tera.worlds.addLoreWorldColumn
 import tera.worlds.createWorldLinksTable
@@ -15,7 +19,7 @@ import tera.worlds.createWorldsTable
 import tera.lore.createLoreTable
 import tera.lore.addLorePartnerColumn
 
-class AndroidProfileStore(context: Context) : SQLiteOpenHelper(context, "tera.sqlite", null, 6) {
+class AndroidProfileStore(context: Context) : SQLiteOpenHelper(context, "tera.sqlite", null, 8) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -43,6 +47,10 @@ class AndroidProfileStore(context: Context) : SQLiteOpenHelper(context, "tera.sq
         db.execSQL(createLoreTable)
         db.execSQL(createWorldLinksTable)
         db.execSQL(createHomePartnerTable)
+        db.execSQL(createSoulSistersTable)
+        db.execSQL(createSoulSisterLabelsTable)
+        db.execSQL(createAlarmsTable)
+        db.execSQL(createAlarmPartnersTable)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -62,6 +70,14 @@ class AndroidProfileStore(context: Context) : SQLiteOpenHelper(context, "tera.sq
         if (oldVersion == 5) {
             db.execSQL("ALTER TABLE worlds ADD COLUMN avatar BLOB")
             db.execSQL("ALTER TABLE worlds ADD COLUMN background BLOB")
+        }
+        if (oldVersion < 7) {
+            db.execSQL(createSoulSistersTable)
+            db.execSQL(createSoulSisterLabelsTable)
+        }
+        if (oldVersion < 8) {
+            db.execSQL(createAlarmsTable)
+            db.execSQL(createAlarmPartnersTable)
         }
         if (oldVersion in 4..5) db.execSQL(addLorePartnerColumn)
     }

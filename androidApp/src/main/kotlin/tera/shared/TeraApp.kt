@@ -34,9 +34,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.InputStream
+import java.time.LocalTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tera.alarms.AlarmStore
+import tera.alarms.AlarmScreen
+import tera.alarms.AlarmTimeFields
+import tera.alarms.UpcomingHomeAlarms
 import tera.appearance.PortraitHero
 import tera.appearance.rememberPortraitAppearance
 import tera.backup.BackupImporter
@@ -63,6 +69,12 @@ fun TeraApp(
     partners: PartnerStore,
     lore: LoreStore,
     worlds: WorldStore,
+    alarms: AlarmStore,
+    alarmsChanged: () -> Unit = {},
+    alarmMonitor: @Composable (String) -> Unit = {},
+    alarmControls: @Composable (String) -> Unit = {},
+    alarmTonePicker: @Composable (String, (String) -> Unit) -> Unit = { _, _ -> },
+    alarmTimePicker: @Composable (LocalTime, (LocalTime) -> Unit) -> Unit = { time, select -> AlarmTimeFields(time, select) },
     pickLoreDocument: @Composable ((LoreDocumentSource) -> Unit) -> () -> Unit,
     extractLorePdf: (ByteArray) -> List<LorePdfPage>,
     backupImporter: BackupImporter,
@@ -152,6 +164,12 @@ fun TeraApp(
                         partners = partners,
                         lore = lore,
                         worlds = worlds,
+                        alarms = alarms,
+                        alarmsChanged = alarmsChanged,
+                        alarmMonitor = alarmMonitor,
+                        alarmControls = alarmControls,
+                        alarmTonePicker = alarmTonePicker,
+                        alarmTimePicker = alarmTimePicker,
                         pickLoreDocument = pickLoreDocument,
                         extractLorePdf = extractLorePdf,
                         openImport = { importOpen = true },
@@ -426,6 +444,12 @@ private fun Dashboard(
     partners: PartnerStore,
     lore: LoreStore,
     worlds: WorldStore,
+    alarms: AlarmStore,
+    alarmsChanged: () -> Unit = {},
+    alarmMonitor: @Composable (String) -> Unit = {},
+    alarmControls: @Composable (String) -> Unit = {},
+    alarmTonePicker: @Composable (String, (String) -> Unit) -> Unit = { _, _ -> },
+    alarmTimePicker: @Composable (LocalTime, (LocalTime) -> Unit) -> Unit = { time, select -> AlarmTimeFields(time, select) },
     pickLoreDocument: @Composable ((LoreDocumentSource) -> Unit) -> () -> Unit,
     extractLorePdf: (ByteArray) -> List<LorePdfPage>,
     openImport: () -> Unit,
@@ -433,7 +457,9 @@ private fun Dashboard(
     decodePhoto: (ByteArray) -> ImageBitmap?,
     photoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
 ) {
+    alarmMonitor(profile.uuid)
     var tab by rememberSaveable { mutableStateOf(DashboardTab.Home) }
+    var alarmsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var addingPartner by rememberSaveable { mutableStateOf(false) }
@@ -469,6 +495,18 @@ private fun Dashboard(
         tab = DashboardTab.Partners
         selectedPartner = null
         addingPartner = true
+    }
+
+    if (alarmsOpen) {
+        AlarmScreen(
+            profile.uuid, alarms, partners, alarmsChanged,
+            controls = { alarmControls(profile.uuid) },
+            tonePicker = alarmTonePicker,
+            timePicker = alarmTimePicker,
+            handleBack = handleBack,
+            close = { alarmsOpen = false },
+        )
+        return
     }
 
     handleBack(tab != DashboardTab.Home) {
@@ -569,10 +607,17 @@ private fun Dashboard(
                 ) {
                     when {
                         tab == DashboardTab.Home -> key(importRevision) {
+                            HomeGreeting(profile.username)
                             HomeContent(profile, partners, decodePhoto) { id ->
                                 tab = DashboardTab.Partners
                                 openPartner(id)
                             }
+                            OutlinedButton(
+                                onClick = { alarmsOpen = true },
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Manage alarms") }
+                            UpcomingHomeAlarms(alarms, profile.uuid)
                         }
                         tab == DashboardTab.Partners -> {
                             val id = selectedPartner
@@ -952,6 +997,23 @@ private fun StarPartnerAction(store: PartnerStore, owner: String, id: String) {
     }
 }
 
+@Composable
+private fun HomeGreeting(username: String) {
+    val hour by produceState(LocalTime.now().hour) {
+        while (true) {
+            value = LocalTime.now().hour
+            delay(30_000)
+        }
+    }
+    val greeting = when (hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..20 -> "Good evening"
+        else -> "Good night"
+    }
+    Text("$greeting, $username.", style = MaterialTheme.typography.h4)
+}
+
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun HomeContent(
@@ -965,7 +1027,6 @@ private fun HomeContent(
             runCatching { partners.starred(profile.uuid)?.let { partners.load(profile.uuid, it) } }
         }
     }
-    Text("Hey, ${profile.username}", style = MaterialTheme.typography.h4)
     val ready = result
     val partner = ready?.getOrNull()
     when {

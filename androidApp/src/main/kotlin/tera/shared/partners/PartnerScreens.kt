@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -50,97 +53,132 @@ internal fun PartnerHub(
     val result by produceState<Result<List<PartnerSummary>>?>(null, userUuid, retry) {
         value = withContext(Dispatchers.IO) { runCatching { store.list(userUuid) } }
     }
+    var query by rememberSaveable { mutableStateOf("") }
+    var regex by rememberSaveable { mutableStateOf(false) }
+    val loaded = result
+    val filtered by produceState<PartnerSearchResults?>(null, loaded, query, regex) {
+        value = loaded?.getOrNull()?.let { partners ->
+            withContext(Dispatchers.Default) { searchPartners(partners, query, regex) }
+        }
+    }
+    val grid = rememberLazyGridState()
+    LaunchedEffect(query, regex) { grid.scrollToItem(0) }
     val colors = MaterialTheme.colors
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize()) {
         val columns = if (maxWidth >= 320.dp && fontScale < 1.6f) 2 else 1
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val loaded = result
-            when {
-                loaded == null -> item(span = { GridItemSpan(maxLineSpan) }) { Text("Loading partners…") }
-                loaded.isFailure -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
-                        ProfileError("Could not load your partners.")
-                        TextButton(onClick = { retry++ }) { Text("Retry") }
+        Column(Modifier.fillMaxSize()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { if (it.length <= 160) query = it },
+                label = { Text(if (regex) "Search partners with regex" else "Search partners") },
+                singleLine = true,
+                isError = filtered?.error != null,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                shape = RoundedCornerShape(12.dp),
+                trailingIcon = {
+                    Row {
+                        if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear") }
+                        FilterChip(selected = regex, onClick = { regex = !regex }) { Text("Regex") }
+                        Spacer(Modifier.width(8.dp))
                     }
-                }
-                else -> {
-                    val partners = loaded.getOrThrow()
-                    if (partners.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) { Text("Your constellation is empty.") }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp),
+            )
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                state = grid,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when {
+                    loaded == null -> item(span = { GridItemSpan(maxLineSpan) }) { Text("Loading partners…") }
+                    loaded.isFailure -> item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column {
+                            ProfileError("Could not load your partners.")
+                            TextButton(onClick = { retry++ }) { Text("Retry") }
+                        }
                     }
-                    items(partners, key = { it.id }) { partner ->
-                        val preview by produceState<PartnerCardPreview?>(null, userUuid, partner.id) {
-                            value = withContext(Dispatchers.IO) {
-                                runCatching { store.load(userUuid, partner.id) }.getOrNull()?.let { details ->
-                                    PartnerCardPreview(
-                                        portrait = details.avatar?.let { runCatching { decodePhoto(it) }.getOrNull() },
-                                        about = partnerAboutPreview(details.description),
-                                    )
-                                }
+                    else -> {
+                        val search = filtered
+                        val partners = search?.partners.orEmpty()
+                        when {
+                            search?.error != null -> item(span = { GridItemSpan(maxLineSpan) }) {
+                                ProfileError(search.error)
+                            }
+                            search != null && partners.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                                Text(if (query.isBlank()) "Your constellation is empty." else "No matching partners.")
                             }
                         }
-                        Card(
-                            onClick = { open(partner.id) },
-                            modifier = Modifier.fillMaxWidth(),
-                            backgroundColor = lerp(colors.surface, colors.primary, 0.08f),
-                            border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.22f)),
-                            elevation = 0.dp,
-                            shape = RoundedCornerShape(18.dp),
-                        ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Box(
-                                    Modifier.fillMaxWidth().aspectRatio(1.12f)
-                                        .background(lerp(colors.background, colors.primary, 0.16f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    val portrait = preview?.portrait
-                                    if (portrait == null) {
-                                        Text(
-                                            partner.title.take(1).uppercase(),
-                                            style = MaterialTheme.typography.h4,
-                                            color = colors.onBackground,
+                        items(partners, key = { it.id }) { partner ->
+                            val preview by produceState<PartnerCardPreview?>(null, userUuid, partner.id) {
+                                value = withContext(Dispatchers.IO) {
+                                    runCatching { store.load(userUuid, partner.id) }.getOrNull()?.let { details ->
+                                        PartnerCardPreview(
+                                            portrait = details.avatar?.let { runCatching { decodePhoto(it) }.getOrNull() },
+                                            about = partnerAboutPreview(details.description),
                                         )
-                                    } else {
-                                        Image(portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     }
                                 }
-                                Column(
-                                    Modifier.fillMaxWidth().heightIn(min = 86.dp).padding(12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Text(
-                                        partner.title,
-                                        style = MaterialTheme.typography.h6,
-                                        color = colors.onSurface,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        partner.relationshipTitle,
-                                        style = MaterialTheme.typography.caption,
-                                        color = colors.onSurface,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    preview?.about?.let {
+                            }
+                            Card(
+                                onClick = { open(partner.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                backgroundColor = lerp(colors.surface, colors.primary, 0.08f),
+                                border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.22f)),
+                                elevation = 0.dp,
+                                shape = RoundedCornerShape(18.dp),
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Box(
+                                        Modifier.fillMaxWidth().aspectRatio(1.12f)
+                                            .background(lerp(colors.background, colors.primary, 0.16f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        val portrait = preview?.portrait
+                                        if (portrait == null) {
+                                            Text(
+                                                partner.title.take(1).uppercase(),
+                                                style = MaterialTheme.typography.h4,
+                                                color = colors.onBackground,
+                                            )
+                                        } else {
+                                            Image(portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        }
+                                    }
+                                    Column(
+                                        Modifier.fillMaxWidth().heightIn(min = 86.dp).padding(12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
                                         Text(
-                                            it,
-                                            style = MaterialTheme.typography.body2,
+                                            partner.title,
+                                            style = MaterialTheme.typography.h6,
                                             color = colors.onSurface,
                                             textAlign = TextAlign.Center,
-                                            maxLines = 5,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
+                                        Text(
+                                            partner.relationshipTitle,
+                                            style = MaterialTheme.typography.caption,
+                                            color = colors.onSurface,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        preview?.about?.let {
+                                            Text(
+                                                it,
+                                                style = MaterialTheme.typography.body2,
+                                                color = colors.onSurface,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 5,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -202,6 +240,7 @@ internal fun PartnerDetail(
         partner == null -> Text("This partner could not be found.")
         editing -> PartnerEditor(store, userUuid, decodePhoto, photoPicker, open, initial = partner)
         else -> {
+            SoulSisterPanel(store, userUuid, partner, worlds, lore, decodePhoto, open)
             PartnerPortraitPage(partner, theme, decodePhoto)
             val linked by produceState<List<World>>(emptyList(), id, userUuid) {
                 value = withContext(Dispatchers.IO) { runCatching { worlds.forPartner(userUuid, id) }.getOrDefault(emptyList()) }
