@@ -24,6 +24,7 @@ import tera.worlds.createWorldLinksTable
 import tera.worlds.createWorldsTable
 import java.util.prefs.Preferences
 import tera.materials.TeraMaterial
+import tera.chat.ChatStore
 
 fun main() {
     val path = Path.of(System.getProperty("user.home"), ".tera-compose", "tera.sqlite")
@@ -69,6 +70,7 @@ fun main() {
         }
     }
     val alarms = AlarmStore(openLibrary)
+    val chats = ChatStore(openLibrary, DesktopChatSecrets(path.resolveSibling("chat-credentials")))
     val lore = SqlLoreStore(openLibrary)
     val worlds = SqlWorldStore(openLibrary)
     val backupImporter = DesktopBackupImporter(path)
@@ -87,6 +89,7 @@ fun main() {
                 onUpdate = store::update,
                 partners = partners,
                 alarms = alarms,
+                chats = chats,
                 alarmControls = { androidx.compose.material.Text("Desktop alarms ring while Tera is open.") },
                 alarmTonePicker = { tone, select -> DesktopAlarmTonePicker(tone, select) },
                 alarmMonitor = { DesktopAlarmMonitor(alarms, it) },

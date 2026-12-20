@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -224,6 +225,7 @@ internal fun PartnerDetail(
     openWorld: (String) -> Unit,
     lore: LoreStore,
     openLore: (String) -> Unit,
+    openChats: () -> Unit,
 ) {
     var retry by remember { mutableIntStateOf(0) }
     val result by produceState<Result<Partner?>?>(null, userUuid, id, retry) {
@@ -242,6 +244,9 @@ internal fun PartnerDetail(
         else -> {
             SoulSisterPanel(store, userUuid, partner, worlds, lore, decodePhoto, open)
             PartnerPortraitPage(partner, theme, decodePhoto)
+            OutlinedButton(onClick = openChats, modifier = Modifier.heightIn(min = 48.dp), shape = CircleShape) {
+                Text("Chats with ${partner.title}")
+            }
             val linked by produceState<List<World>>(emptyList(), id, userUuid) {
                 value = withContext(Dispatchers.IO) { runCatching { worlds.forPartner(userUuid, id) }.getOrDefault(emptyList()) }
             }

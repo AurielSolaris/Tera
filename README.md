@@ -2,7 +2,7 @@
 
 Tera is a private, offline-first space for keeping profiles of fictional partners, found family, idols, and alternate selves, and for writing the lore that connects them. Tera (तेरा) means “yours” in Hindi and is also the number 13.
 
-This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The current Android release is **v0.3.0-Beta (ReWrite)**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
+This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The Android build version is **0.4.0**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
 
 ## Android screenshots
 
@@ -31,12 +31,13 @@ The [original Android captures](screenshots/) are available as PNGs. The preview
 - **Home.** See a greeting and the one partner you choose to star. Starring another partner moves the Home spot to them.
 - **Alarms.** Open Manage alarms beneath the pinned character to set one-time or repeating alarms and optionally assign several characters. Home lists alarms due in less than 30 minutes. Android supports exact alarms with the required system permissions, three bundled tones, and adjustable MP3 clips up to 10 seconds. Desktop alarms ring while Tera is open.
 - **Partners.** Browse a two-column card grid with full-width photos, relationship labels, and About previews of up to 50 words. Open a partner to view or edit their profile. Choose from six built-in relationship types and add a custom display label, anniversary, and optional identity details. Deleting a partner requires confirmation. Search the grid with fuzzy matching or regular expressions. Link alternate selves from the Soul Sisters, Soul Brothers, or Soul Siblings panel and search your linked profiles there.
+- **Chat.** Start a conversation with a partner, search and pin threads, write both speakers in Manual mode, or generate replies with a model and API key you supply. Manual mode includes scene notes and per-partner saved replies.
 - **Lore and worlds.** Create and manage worlds from Lore, link characters, and write lore that belongs to a world or stands on its own. Entries support paragraphs, bullets, and Markdown. Import Markdown, plain text, text-based PDF, and DOCX files.
 - **Profile.** View your personal details or edit them together. Add, replace, or remove your profile photo. Settings are available from the icon in the Profile header.
 - **Appearance.** Choose Rose Quartz or Sapphire Mist, Light or Dark mode, and Solid or Glassmorphism. Profile photos supply accent colors for portrait headers, rings, and detail panels. Tera adjusts those colors against the rendered backgrounds for readable text and controls. Headings use EB Garamond, and body text and controls use Open Sans. Both fonts are bundled for offline use.
 - **Import.** Bring over a profile and partner records from a Flutter Tera backup or standalone SQLite snapshot.
 
-Legacy lore import from Flutter backups, the Journey tracker, gallery management, messaging, and full backup export are planned parts of the port.
+Legacy lore import from Flutter backups, the Journey tracker, gallery management, legacy message import, and full backup export are planned parts of the port.
 
 ## Import from Flutter Tera
 
@@ -51,6 +52,26 @@ A standalone SQLite snapshot also works. Use a self-contained snapshot so the fi
 - The original file keeps its full contents. Worlds, lore, alarms, messages, gallery images, and variant links remain there for future import support.
 
 During beta, the Android rewrite uses application ID `app.auriel.tera.compose` so it can be installed alongside the existing Flutter app. The two apps use separate local databases. The stable rewrite will use `app.auriel.tera`.
+
+## Chat and AI providers
+
+Open **Chat → New chat** or choose **Chats with** on a partner profile. Search, pin, and tag conversations from the chat inbox and conversation settings.
+
+### Manual chat and streaming replies
+
+Manual mode lets you write as yourself or your partner, add scene notes, and use per-partner saved replies. Saved replies can be sent on demand or triggered by a phrase. Messages render Markdown, including links, lists, quotes, and code blocks.
+
+For AI replies, open **Chat → AI providers** to save and test a key. Tera has fixed routes for OpenAI, Claude, DeepSeek, Kimi, Qwen, Mistral, and SiliconFlow. Qwen uses US (Virginia) Model Studio credentials. In conversation settings, select the provider, then fetch its models or enter an exact model ID. AI replies stream as text arrives. Tap **Stop** to keep the text received so far.
+
+### Prompt templates and titles
+
+Choose **In-character conversation**, **Collaborative scene**, or **Everyday check-in** in conversation settings. Each template fills the editable system prompt. When Tera sends the prompt, it substitutes `{{user}}` or `{{username}}` with your profile name and `{{bot}}` or `{{partnername}}` with the partner’s display name.
+
+Set a title manually or select **Suggest title with Qwen**. The suggestion uses the fixed `qwen-flash` model and sends up to the first six messages with your Qwen API key. Review or edit the suggestion before saving.
+
+### Custom providers
+
+A custom provider accepts a **Name**, **API mode**, **API key**, **API host**, and **API path**. Choose the OpenAI **Responses** or **Chat Completions** format. Enter an HTTPS origin such as `https://api.example.com` and a separate inference path such as `/v1/responses` or `/v1/chat/completions`. Model discovery uses the corresponding `/models` route. You can enter a model ID manually if the server offers no model catalog.
 
 ## Worlds and document import
 
@@ -110,7 +131,7 @@ The root Gradle build includes both targets. Keep the Android SDK configured whe
 | Path | What it contains |
 | --- | --- |
 | [androidApp](androidApp/) | The Android activity, SQLite integration, system photo and file pickers, file associations, and Android packaging |
-| [Shared Kotlin and Compose](androidApp/src/main/kotlin/tera/shared/) | Onboarding, home, profile, partners, lore, import logic, and appearance |
+| [Shared Kotlin and Compose](androidApp/src/main/kotlin/tera/shared/) | Onboarding, home, profile, partners, chat, lore, import logic, and appearance |
 | [desktop](desktop/) | The desktop entry point, JDBC SQLite integration, and desktop file pickers |
 | [assets/launcher](assets/launcher/) | The launcher SVG master and PNG exports from 32 to 1024 px |
 | [ICONS.md](ICONS.md) | Navigation icon geometry and launcher artwork conventions |
@@ -125,7 +146,7 @@ The [Flutter documentation index](https://github.com/AurielSolaris/Tera/blob/mai
 
 ## Local data and privacy
 
-The Kotlin app stores profiles, photo copies, partners, and lore in SQLite. Android uses an app-private `tera.sqlite` database and stores appearance settings in app-private preferences. Desktop stores its SQLite database at `~/.tera-compose/tera.sqlite` and uses Java preferences for appearance. File selection and import are handled locally. The current build requires no account or network access at runtime.
+The Kotlin app stores profiles, photo copies, partners, and lore in SQLite. Android uses an app-private `tera.sqlite` database and stores appearance settings in app-private preferences. Desktop stores its SQLite database at `~/.tera-compose/tera.sqlite` and uses Java preferences for appearance. File selection and import are handled locally. Manual chat requires no network access. AI requests go directly to the selected provider. Model discovery sends the API key, and generating a reply also sends the conversation transcript and character prompt. Android stores keys separately using Android Keystore. Desktop stores keys in owner-restricted local files.
 
 ## License and attribution
 

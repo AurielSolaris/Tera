@@ -25,6 +25,7 @@ import java.io.InputStream
 import tera.AppTheme
 import tera.ColorMode
 import tera.TeraApp
+import tera.chat.ChatStore
 import tera.lore.SqlLoreStore
 import tera.worlds.SqlWorldStore
 import tera.materials.TeraMaterial
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
         val partners = AndroidPartnerStore(applicationContext)
         val openLibrary = { AndroidImportDatabase(AndroidProfileStore(applicationContext).writableDatabase, true) }
         val alarms = androidAlarmStore(applicationContext)
+        val chats = ChatStore(openLibrary, AndroidChatSecrets(applicationContext))
         val lore = SqlLoreStore(openLibrary)
         val worlds = SqlWorldStore(openLibrary)
         val backupImporter = AndroidBackupImporter(applicationContext)
@@ -62,6 +64,7 @@ class MainActivity : ComponentActivity() {
                 onUpdate = { profile -> AndroidProfileStore(applicationContext).use { it.update(profile) } },
                 partners = partners,
                 alarms = alarms,
+                chats = chats,
                 alarmsChanged = { refreshAndroidAlarms(applicationContext, reset = true) },
                 alarmControls = {
                     androidx.compose.runtime.key(alarmPermissionRevision) { AndroidAlarmControls(this) }

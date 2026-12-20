@@ -29,8 +29,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.InputStream
@@ -47,6 +48,9 @@ import tera.appearance.PortraitHero
 import tera.appearance.rememberPortraitAppearance
 import tera.backup.BackupImporter
 import tera.backup.ImportBackupDialog
+import tera.chat.ChatScreen
+import tera.chat.ChatSession
+import tera.chat.ChatStore
 import tera.lore.LoreDocumentSource
 import tera.lore.LorePdfPage
 import tera.lore.LoreScreen
@@ -70,6 +74,7 @@ fun TeraApp(
     lore: LoreStore,
     worlds: WorldStore,
     alarms: AlarmStore,
+    chats: ChatStore,
     alarmsChanged: () -> Unit = {},
     alarmMonitor: @Composable (String) -> Unit = {},
     alarmControls: @Composable (String) -> Unit = {},
@@ -165,6 +170,7 @@ fun TeraApp(
                         lore = lore,
                         worlds = worlds,
                         alarms = alarms,
+                        chats = chats,
                         alarmsChanged = alarmsChanged,
                         alarmMonitor = alarmMonitor,
                         alarmControls = alarmControls,
@@ -445,6 +451,7 @@ private fun Dashboard(
     lore: LoreStore,
     worlds: WorldStore,
     alarms: AlarmStore,
+    chats: ChatStore,
     alarmsChanged: () -> Unit = {},
     alarmMonitor: @Composable (String) -> Unit = {},
     alarmControls: @Composable (String) -> Unit = {},
@@ -459,6 +466,13 @@ private fun Dashboard(
 ) {
     alarmMonitor(profile.uuid)
     var tab by rememberSaveable { mutableStateOf(DashboardTab.Home) }
+    val chatScope = rememberCoroutineScope()
+    val chatSession = remember(chatScope, profile.uuid) { ChatSession(chatScope) }
+    val unreadChats by produceState(0, profile.uuid, chatSession.revision) {
+        value = withContext(Dispatchers.IO) { chats.unread(profile.uuid) }
+    }
+    var chatPartner by rememberSaveable { mutableStateOf<String?>(null) }
+    var chatProvidersOpen by rememberSaveable { mutableStateOf(false) }
     var alarmsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -520,7 +534,7 @@ private fun Dashboard(
     }
     Scaffold(
         topBar = {
-            Row(
+            if (tab != DashboardTab.Chat) Row(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -571,17 +585,24 @@ private fun Dashboard(
             DashboardNavigation(tab, { destination ->
                 if (destination != tab) {
                     tab = destination
+                    chatPartner = null
+                    chatProvidersOpen = false
                     settingsOpen = false
                     editing = false
                     requestedWorld = null
                     requestedLore = null
                     goToPartnerHub()
                 }
-            }, theme, material)
+            }, theme, material, unreadChats)
         },
     ) { padding ->
         key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner) {
-            if (tab == DashboardTab.Lore) {
+            if (tab == DashboardTab.Chat) {
+                ChatScreen(profile.uuid, profile.username, chats, partners, chatSession, decodePhoto, handleBack,
+                    Modifier.padding(padding).fillMaxSize().imePadding(),
+                    requestedPartner = chatPartner, clearPartner = { chatPartner = null },
+                    showProviders = chatProvidersOpen)
+            } else if (tab == DashboardTab.Lore) {
                 LoreScreen(
                     lore, worlds, partners, profile.uuid, requestedWorld, requestedLore,
                     openPartner = { partnerId, worldId ->
@@ -628,6 +649,12 @@ private fun Dashboard(
                                     photoPicker = photoPicker, open = openPartner,
                                     worlds = worlds, openWorld = openWorld,
                                     lore = lore,
+                                    openChats = {
+                                        chatPartner = id
+                                        chatProvidersOpen = false
+                                        goToPartnerHub()
+                                        tab = DashboardTab.Chat
+                                    },
                                     openLore = { entryId ->
                                         goToPartnerHub()
                                         requestedWorld = null
@@ -642,6 +669,16 @@ private fun Dashboard(
                             Choice("Mode", mode, ColorMode.entries, { it.label }, selectMode)
                             Choice("Palette", theme, AppTheme.entries, { it.label }, selectTheme)
                             Choice("Material", material, TeraMaterial.entries, { it.label }, selectMaterial)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Chat", style = MaterialTheme.typography.h5)
+                            OutlinedButton(onClick = {
+                                chatPartner = null
+                                settingsOpen = false
+                                chatProvidersOpen = true
+                                tab = DashboardTab.Chat
+                            }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("AI providers")
+                            }
                             Spacer(Modifier.height(8.dp))
                             Text("Backup & restore", style = MaterialTheme.typography.h5)
                             OutlinedButton(onClick = openImport, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -895,6 +932,7 @@ private fun DashboardNavigation(
     onSelect: (DashboardTab) -> Unit,
     theme: AppTheme,
     material: TeraMaterial,
+    unreadChats: Int,
 ) {
     val colors = MaterialTheme.colors
     val shape = RoundedCornerShape(32.dp)
@@ -914,7 +952,6 @@ private fun DashboardNavigation(
             val tabShape = RoundedCornerShape(28.dp)
             val focusRing = if (focused) Modifier.border(2.dp, colors.onSurface, tabShape) else Modifier
             val tint = when {
-                tab == DashboardTab.Chat -> colors.onSurface.copy(alpha = 0.56f)
                 selected -> theme.liquidGlassTint(!colors.isLight)
                 else -> colors.onSurface
             }
@@ -927,24 +964,30 @@ private fun DashboardNavigation(
                         role = Role.Tab,
                         interactionSource = interaction,
                         indication = ripple(),
-                        enabled = tab != DashboardTab.Chat,
                         onClick = { onSelect(tab) },
                     )
                     .heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(
-                    when (tab) {
-                        DashboardTab.Home -> HomeIcon
-                        DashboardTab.Partners -> PartnersIcon
-                        DashboardTab.Chat -> ChatIcon
-                        DashboardTab.Lore -> LoreIcon
-                        DashboardTab.Profile -> ProfileIcon
-                    },
-                    contentDescription = null,
-                    tint = tint,
-                )
+                val unread = tab == DashboardTab.Chat && unreadChats > 0
+                BadgedBox(badge = {
+                    if (unread) Badge(Modifier.semantics { stateDescription = "$unreadChats unread messages" }) {
+                        Text(if (unreadChats > 99) "99+" else unreadChats.toString())
+                    }
+                }) {
+                    Icon(
+                        when (tab) {
+                            DashboardTab.Home -> HomeIcon
+                            DashboardTab.Partners -> PartnersIcon
+                            DashboardTab.Chat -> ChatIcon
+                            DashboardTab.Lore -> LoreIcon
+                            DashboardTab.Profile -> ProfileIcon
+                        },
+                        contentDescription = null,
+                        tint = tint,
+                    )
+                }
                 Text(
                     tab.label,
                     color = tint,
