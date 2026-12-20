@@ -83,6 +83,14 @@ class ChatStore(private val open: () -> ImportDatabase, internal val secrets: Ch
         }
     }
 
+    internal fun countForPartner(owner: String, partnerId: String): Int = database().use { db ->
+        var count = 0
+        db.query("SELECT count(*) AS total FROM chat_threads WHERE owner = ? AND partner_id = ?", listOf(owner, partnerId)) {
+            count = it.number("total")?.toInt() ?: 0
+        }
+        count
+    }
+
     fun unread(owner: String): Int = database().use { db ->
         var count = 0
         db.query("""

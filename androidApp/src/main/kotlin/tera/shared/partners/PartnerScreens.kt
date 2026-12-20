@@ -46,7 +46,7 @@ internal fun PartnerHub(
     store: PartnerStore,
     userUuid: String,
     add: () -> Unit,
-    open: (String) -> Unit,
+    open: (String, List<String>) -> Unit,
     decodePhoto: (ByteArray) -> ImageBitmap?,
     modifier: Modifier = Modifier,
 ) {
@@ -125,7 +125,7 @@ internal fun PartnerHub(
                                 }
                             }
                             Card(
-                                onClick = { open(partner.id) },
+                                onClick = { open(partner.id, partners.map { it.id }) },
                                 modifier = Modifier.fillMaxWidth(),
                                 backgroundColor = lerp(colors.surface, colors.primary, 0.08f),
                                 border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.22f)),

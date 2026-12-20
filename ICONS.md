@@ -19,3 +19,5 @@ The launcher mark keeps the reference icon’s cool and warm flowers on a dark p
 [Lore](assets/icons/lore.svg) uses an open book on the same 22-unit grid. The center fold and paired page marks stay legible at tab size.
 
 [Chat](assets/icons/chat.svg) uses an outline speech bubble with two short text rules. [Star](assets/icons/star.svg) and [Starred](assets/icons/starred.svg) share the same silhouette, with a solid fill indicating the partner shown on Home.
+
+[Trophy](assets/icons/trophy.svg) uses the same 22-unit grid and outline weight in the partner toolbar. Its open cup, side handles, and pedestal stay distinct at 22 dp.

@@ -2,6 +2,8 @@ package tera
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -62,6 +64,8 @@ import tera.partners.PartnerEditor
 import tera.partners.Partner
 import tera.partners.PartnerDetail
 import tera.partners.PartnerHub
+import tera.partners.PartnerProgress
+import tera.partners.adjacentPartner
 import tera.partners.PartnerStore
 import tera.worlds.WorldStore
 
@@ -477,6 +481,8 @@ private fun Dashboard(
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var addingPartner by rememberSaveable { mutableStateOf(false) }
+    var partnerProgressOpen by rememberSaveable { mutableStateOf(false) }
+    var browsedPartners by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var editingPartner by rememberSaveable { mutableStateOf(false) }
     var selectedPartner by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
@@ -484,16 +490,39 @@ private fun Dashboard(
     var requestedLore by rememberSaveable { mutableStateOf<String?>(null) }
     var returnToWorld by rememberSaveable { mutableStateOf<String?>(null) }
     val inPartnerPage = tab == DashboardTab.Partners && (addingPartner || selectedPartner != null)
+    val allPartnerIds by produceState(emptyList<String>(), profile.uuid, inPartnerPage, importRevision, editingPartner) {
+        if (inPartnerPage && !editingPartner) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { partners.list(profile.uuid).map { it.id } }.getOrDefault(emptyList())
+            }
+        }
+    }
+    val browseIds = remember(browsedPartners, allPartnerIds, selectedPartner) {
+        if (selectedPartner in browsedPartners) browsedPartners else allPartnerIds
+    }
+    val previousPartner = selectedPartner?.let { adjacentPartner(browseIds, it, -1) }
+    val nextPartner = selectedPartner?.let { adjacentPartner(browseIds, it, 1) }
+    val canBrowse = inPartnerPage && !editingPartner && !partnerProgressOpen &&
+        !confirmingDelete && previousPartner != null && nextPartner != null
     val goToPartnerHub = {
+        partnerProgressOpen = false
+        browsedPartners = arrayListOf()
         addingPartner = false
         editingPartner = false
         selectedPartner = null
         returnToWorld = null
     }
     val openPartner: (String) -> Unit = {
+        partnerProgressOpen = false
         addingPartner = false
         editingPartner = false
         selectedPartner = it
+    }
+    val openPartnerChats: (String) -> Unit = { id ->
+        chatPartner = id
+        chatProvidersOpen = false
+        goToPartnerHub()
+        tab = DashboardTab.Chat
     }
     val openWorld: (String) -> Unit = { id ->
         goToPartnerHub()
@@ -526,6 +555,7 @@ private fun Dashboard(
     handleBack(tab != DashboardTab.Home) {
         when {
             editingPartner -> editingPartner = false
+            partnerProgressOpen -> partnerProgressOpen = false
             inPartnerPage -> leavePartnerPage()
             settingsOpen -> settingsOpen = false
             editing -> editing = false
@@ -535,9 +565,9 @@ private fun Dashboard(
     Scaffold(
         topBar = {
             if (tab != DashboardTab.Chat) Row(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = if (inPartnerPage) 12.dp else 24.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (inPartnerPage) 6.dp else 12.dp),
             ) {
                 if (settingsOpen) {
                     PartnerAction(BackIcon, "Back to profile", onClick = { settingsOpen = false })
@@ -545,16 +575,23 @@ private fun Dashboard(
                 if (inPartnerPage) {
                     PartnerAction(
                         BackIcon,
-                        if (editingPartner) "Back to partner profile" else "Back to partners",
-                        onClick = { if (editingPartner) editingPartner = false else leavePartnerPage() },
+                        if (editingPartner || partnerProgressOpen) "Back to partner profile" else "Back to partners",
+                        onClick = {
+                            when {
+                                editingPartner -> editingPartner = false
+                                partnerProgressOpen -> partnerProgressOpen = false
+                                else -> leavePartnerPage()
+                            }
+                        },
                     )
                 }
-                if (!inPartnerPage || addingPartner || editingPartner) {
+                if (!inPartnerPage || addingPartner || editingPartner || partnerProgressOpen) {
                     Text(
                         when {
                             tab == DashboardTab.Home -> "Tera"
                             addingPartner -> "Add partner"
                             editingPartner -> "Edit partner"
+                            partnerProgressOpen -> "Progress"
                             settingsOpen -> "Settings"
                             tab == DashboardTab.Partners -> "Partners"
                             else -> tab.label
@@ -563,8 +600,9 @@ private fun Dashboard(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (inPartnerPage && !addingPartner && !editingPartner) {
+                if (inPartnerPage && !addingPartner && !editingPartner && !partnerProgressOpen) {
                     Spacer(Modifier.weight(1f))
+                    PartnerAction(TrophyIcon, "Partner progress", onClick = { partnerProgressOpen = true })
                     selectedPartner?.let { id -> StarPartnerAction(partners, profile.uuid, id) }
                     PartnerAction(EditIcon, "Edit partner", onClick = { editingPartner = true })
                     PartnerAction(
@@ -596,7 +634,7 @@ private fun Dashboard(
             }, theme, material, unreadChats)
         },
     ) { padding ->
-        key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner) {
+        key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner, partnerProgressOpen) {
             if (tab == DashboardTab.Chat) {
                 ChatScreen(profile.uuid, profile.username, chats, partners, chatSession, decodePhoto, handleBack,
                     Modifier.padding(padding).fillMaxSize().imePadding(),
@@ -619,11 +657,28 @@ private fun Dashboard(
                 )
             } else if (tab == DashboardTab.Partners && !inPartnerPage) {
                 key(importRevision) {
-                    PartnerHub(partners, profile.uuid, addPartner, openPartner, decodePhoto, Modifier.padding(padding))
+                    PartnerHub(partners, profile.uuid, addPartner, { id, visibleIds ->
+                        browsedPartners = ArrayList(visibleIds)
+                        openPartner(id)
+                    }, decodePhoto, Modifier.padding(padding))
                 }
             } else {
+                val swipe = if (canBrowse) Modifier.pointerInput(previousPartner, nextPartner) {
+                    var distance = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { distance = 0f },
+                        onDragEnd = {
+                            val threshold = 56.dp.toPx()
+                            when {
+                                distance <= -threshold -> nextPartner?.let(openPartner)
+                                distance >= threshold -> previousPartner?.let(openPartner)
+                            }
+                        },
+                    ) { _, delta -> distance += delta }
+                } else Modifier
                 Column(
-                    Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    Modifier.padding(padding).fillMaxSize().then(swipe)
+                        .verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     when {
@@ -644,24 +699,39 @@ private fun Dashboard(
                             val id = selectedPartner
                             when {
                                 addingPartner -> PartnerEditor(partners, profile.uuid, decodePhoto, photoPicker, openPartner)
-                                id != null -> PartnerDetail(
-                                    partners, profile.uuid, id, theme, decodePhoto, editingPartner,
-                                    photoPicker = photoPicker, open = openPartner,
-                                    worlds = worlds, openWorld = openWorld,
-                                    lore = lore,
-                                    openChats = {
-                                        chatPartner = id
-                                        chatProvidersOpen = false
-                                        goToPartnerHub()
-                                        tab = DashboardTab.Chat
+                                id != null && partnerProgressOpen -> PartnerProgress(
+                                    profile.uuid, id, partners, chats, lore, worlds, alarms,
+                                    editAnniversary = {
+                                        partnerProgressOpen = false
+                                        editingPartner = true
                                     },
-                                    openLore = { entryId ->
-                                        goToPartnerHub()
-                                        requestedWorld = null
-                                        requestedLore = entryId
-                                        tab = DashboardTab.Lore
-                                    },
+                                    openChats = { openPartnerChats(id) },
                                 )
+                                id != null -> {
+                                    if (canBrowse) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            TextButton(onClick = { previousPartner?.let(openPartner) }) {
+                                                Text("‹ Previous")
+                                            }
+                                            TextButton(onClick = { nextPartner?.let(openPartner) }) {
+                                                Text("Next ›")
+                                            }
+                                        }
+                                    }
+                                    PartnerDetail(
+                                        partners, profile.uuid, id, theme, decodePhoto, editingPartner,
+                                        photoPicker = photoPicker, open = openPartner,
+                                        worlds = worlds, openWorld = openWorld,
+                                        lore = lore,
+                                        openChats = { openPartnerChats(id) },
+                                        openLore = { entryId ->
+                                            goToPartnerHub()
+                                            requestedWorld = null
+                                            requestedLore = entryId
+                                            tab = DashboardTab.Lore
+                                        },
+                                    )
+                                }
                             }
                         }
                         settingsOpen -> {

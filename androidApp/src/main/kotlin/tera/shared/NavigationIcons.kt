@@ -48,6 +48,12 @@ internal val StarIcon = navigationIcon("Star", "M11 3 13.4 8.2l5.6 0.7-4.1 3.9 1
 
 internal val StarredIcon = navigationIcon("Starred", "M11 3 13.4 8.2l5.6 0.7-4.1 3.9 1 5.7L11 15.7l-4.9 2.8 1-5.7L3 8.9l5.6-.7z", filled = true)
 
+internal val TrophyIcon = navigationIcon(
+    "Trophy",
+    "M6.8 3.6h8.4v6.1a4.2 4.2 0 0 1-8.4 0z",
+    "M6.8 5.6H3.2v1.8a3.7 3.7 0 0 0 3.7 3.7m8.3-5.5h3.6v1.8a3.7 3.7 0 0 1-3.7 3.7M11 13.9v4.5m-3.7 0h7.4",
+)
+
 private fun navigationIcon(name: String, vararg paths: String, filled: Boolean = false): ImageVector {
     val vector = ImageVector.Builder(name, 22.dp, 22.dp, 22f, 22f)
     for (path in paths) {

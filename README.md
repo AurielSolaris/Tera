@@ -2,7 +2,7 @@
 
 Tera is a private, offline-first space for keeping profiles of fictional partners, found family, idols, and alternate selves, and for writing the lore that connects them. Tera (तेरा) means “yours” in Hindi and is also the number 13.
 
-This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The Android build version is **0.4.0**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
+This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The Android build version is **0.5.0**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
 
 ## Android screenshots
 
@@ -40,7 +40,7 @@ The [original Android captures](screenshots/) are available as PNGs. The preview
 
 - **Home.** See a greeting and the one partner you choose to star. Starring another partner moves the Home spot to them.
 - **Alarms.** Open Manage alarms beneath the pinned character to set one-time or repeating alarms and optionally assign several characters. Home lists alarms due in less than 30 minutes. Android supports exact alarms with the required system permissions, three bundled tones, and adjustable MP3 clips up to 10 seconds. Desktop alarms ring while Tera is open.
-- **Partners.** Browse a two-column card grid with full-width photos, relationship labels, and About previews of up to 50 words. Open a partner to view or edit their profile. Choose from six built-in relationship types and add a custom display label, anniversary, and optional identity details. Deleting a partner requires confirmation. Search the grid with fuzzy matching or regular expressions. Link alternate selves from the Soul Sisters, Soul Brothers, or Soul Siblings panel and search your linked profiles there.
+- **Partners.** Browse a two-column card grid with full-width photos, relationship labels, and About previews of up to 50 words. Open a partner to view or edit their profile. Swipe left or right to browse partners in the current results, wrapping at either end. Open the trophy button to see time together, progress toward the next anniversary, and counts for linked chats, lore, worlds, and alarms. Choose from six built-in relationship types and add a custom display label, anniversary, and optional identity details. Deleting a partner requires confirmation. Search the grid with fuzzy matching or regular expressions. Link alternate selves from the Soul Sisters, Soul Brothers, or Soul Siblings panel and search your linked profiles there.
 - **Chat.** Start a conversation with a partner, search and pin threads, write both speakers in Manual mode, or generate replies with a model and API key you supply. Manual mode includes scene notes and per-partner saved replies.
 - **Lore and worlds.** Create and manage worlds from Lore, link characters, and write lore that belongs to a world or stands on its own. Entries support paragraphs, bullets, and Markdown. Import Markdown, plain text, text-based PDF, and DOCX files.
 - **Profile.** View your personal details or edit them together. Add, replace, or remove your profile photo. Settings are available from the icon in the Profile header.
