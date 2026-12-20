@@ -17,12 +17,12 @@ See [Saber’s profile](screenshots/framed/03-character-profile.webp), the [Lore
 ### Chat on Android
 
 <p>
-  <img src="screenshots/chat/inbox.webp" width="220" alt="Chat inbox with two partner conversations">
-  <img src="screenshots/chat/conversation.webp" width="220" alt="Conversation with an AI reply rendered in Markdown">
-  <img src="screenshots/chat/conversation-settings.webp" width="220" alt="Conversation settings with title and provider controls">
+  <img src="screenshots/framed/chat-inbox.webp" width="220" alt="Chat inbox with two partner conversations">
+  <img src="screenshots/framed/chat-conversation.webp" width="220" alt="Conversation with an AI reply rendered in Markdown">
+  <img src="screenshots/framed/chat-conversation-settings.webp" width="220" alt="Conversation settings with title and provider controls">
 </p>
 
-See the [model and prompt template controls](screenshots/chat/model-and-template.webp) and [partner personality and response limits](screenshots/chat/personality-and-limits.webp).
+See the [model and prompt template controls](screenshots/framed/chat-model-and-template.webp) and [partner personality and response limits](screenshots/framed/chat-personality-and-limits.webp). The [unframed chat captures](screenshots/chat/) are also available.
 
 ### Themes and appearance
 
