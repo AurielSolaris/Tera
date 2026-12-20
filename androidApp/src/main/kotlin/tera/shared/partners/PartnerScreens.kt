@@ -226,6 +226,7 @@ internal fun PartnerDetail(
     lore: LoreStore,
     openLore: (String) -> Unit,
     openChats: () -> Unit,
+    openGallery: () -> Unit,
 ) {
     var retry by remember { mutableIntStateOf(0) }
     val result by produceState<Result<Partner?>?>(null, userUuid, id, retry) {
@@ -242,7 +243,7 @@ internal fun PartnerDetail(
         partner == null -> Text("This partner could not be found.")
         editing -> PartnerEditor(store, userUuid, decodePhoto, photoPicker, open, initial = partner)
         else -> {
-            SoulSisterPanel(store, userUuid, partner, worlds, lore, decodePhoto, open)
+            SoulSisterPanel(store, userUuid, partner, worlds, lore, decodePhoto, open, openGallery)
             PartnerPortraitPage(partner, theme, decodePhoto)
             OutlinedButton(onClick = openChats, modifier = Modifier.heightIn(min = 48.dp), shape = CircleShape) {
                 Text("Chats with ${partner.title}")

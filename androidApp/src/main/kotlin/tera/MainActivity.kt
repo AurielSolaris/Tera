@@ -26,6 +26,7 @@ import tera.AppTheme
 import tera.ColorMode
 import tera.TeraApp
 import tera.chat.ChatStore
+import tera.gallery.GalleryStore
 import tera.lore.SqlLoreStore
 import tera.worlds.SqlWorldStore
 import tera.materials.TeraMaterial
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
         val openLibrary = { AndroidImportDatabase(AndroidProfileStore(applicationContext).writableDatabase, true) }
         val alarms = androidAlarmStore(applicationContext)
         val chats = ChatStore(openLibrary, AndroidChatSecrets(applicationContext))
+        val galleries = GalleryStore(openLibrary)
         val lore = SqlLoreStore(openLibrary)
         val worlds = SqlWorldStore(openLibrary)
         val backupImporter = AndroidBackupImporter(applicationContext)
@@ -65,6 +67,9 @@ class MainActivity : ComponentActivity() {
                 partners = partners,
                 alarms = alarms,
                 chats = chats,
+                galleries = galleries,
+                pickGalleryImages = { onImages -> rememberGalleryPicker(onImages) },
+                decodeGalleryPhoto = ::decodeGalleryPhoto,
                 alarmsChanged = { refreshAndroidAlarms(applicationContext, reset = true) },
                 alarmControls = {
                     androidx.compose.runtime.key(alarmPermissionRevision) { AndroidAlarmControls(this) }

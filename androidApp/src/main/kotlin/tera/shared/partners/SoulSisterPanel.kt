@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,6 +46,7 @@ private fun defaultSoulLabel(gender: String?): String = when (gender?.trim()?.lo
     else -> "Soul Siblings"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SoulSisterPanel(
     store: PartnerStore,
@@ -53,6 +56,7 @@ internal fun SoulSisterPanel(
     lore: LoreStore,
     decodePhoto: (ByteArray) -> ImageBitmap?,
     openPartner: (String) -> Unit,
+    openGallery: () -> Unit,
 ) {
     val defaultLabel = defaultSoulLabel(partner.gender)
     var customLabel by remember(partner.id) { mutableStateOf<String?>(null) }
@@ -86,11 +90,16 @@ internal fun SoulSisterPanel(
         }
     }
 
-    OutlinedButton(
-        onClick = { error = false; panel = SoulPanel.Browse },
-        modifier = Modifier.heightIn(min = 48.dp),
-        shape = CircleShape,
-    ) { Text("See $label") }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(
+            onClick = { error = false; panel = SoulPanel.Browse },
+            modifier = Modifier.heightIn(min = 48.dp),
+            shape = CircleShape,
+        ) { Text("See $label") }
+        OutlinedButton(onClick = openGallery, modifier = Modifier.heightIn(min = 48.dp), shape = CircleShape) {
+            Text("Gallery")
+        }
+    }
 
     val current = panel ?: return
     val result by produceState<Result<SoulSisterList>?>(null, userUuid, partner.id, revision) {

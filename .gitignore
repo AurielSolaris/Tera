@@ -1,5 +1,6 @@
 .ref/
 .gradle/
+**/.cxx/
 .kotlin/
 **/build/
 local.properties

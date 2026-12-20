@@ -2,7 +2,7 @@
 
 Tera is a private, offline-first space for keeping profiles of fictional partners, found family, idols, and alternate selves, and for writing the lore that connects them. Tera (तेरा) means “yours” in Hindi and is also the number 13.
 
-This repository contains the Kotlin and Compose rewrite of Tera. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The Android build version is **0.5.0**. The [original Flutter repository](https://github.com/AurielSolaris/Tera) is the reference for behavior and data compatibility.
+Tera is built with Kotlin and Compose. Android is the primary target, and Compose Desktop runs the same core screens for development and desktop use. The Android build version is **0.5.1**. The original Flutter app is preserved on the [flutter-legacy branch](https://github.com/AurielSolaris/Tera/tree/flutter-legacy).
 
 ## Android screenshots
 
@@ -47,7 +47,7 @@ The [original Android captures](screenshots/) are available as PNGs. The preview
 - **Appearance.** Choose Rose Quartz or Sapphire Mist, Light or Dark mode, and Solid or Glassmorphism. Profile photos supply accent colors for portrait headers, rings, and detail panels. Tera adjusts those colors against the rendered backgrounds for readable text and controls. Headings use EB Garamond, and body text and controls use Open Sans. Both fonts are bundled for offline use.
 - **Import.** Bring over a profile and partner records from a Flutter Tera backup or standalone SQLite snapshot.
 
-Legacy lore import from Flutter backups, the Journey tracker, gallery management, legacy message import, and full backup export are planned parts of the port.
+Legacy lore import from Flutter backups, the Journey tracker, gallery labels, legacy message import, and full backup export are planned parts of the port.
 
 ## Import from Flutter Tera
 
@@ -83,6 +83,20 @@ Set a title manually or select **Suggest title**. Under **Chat → AI providers 
 
 A custom provider accepts a **Name**, **API mode**, **API key**, **API host**, and **API path**. Choose the OpenAI **Responses** or **Chat Completions** format. Enter an HTTPS origin such as `https://api.example.com` and a separate inference path such as `/v1/responses` or `/v1/chat/completions`. Model discovery uses the corresponding `/models` route. You can enter a model ID manually if the server offers no model catalog.
 
+## Partner gallery
+
+Open a partner profile and tap **Gallery** beside **See Soul Sisters** to add images or view that partner’s collection. Tera stores new imports as lossless PNGs. You can open, rename, or delete individual images.
+
+New images use `{{partnername}}-{{int_index}}` by default, such as `Uriel-1`. **Naming** changes the gallery default for existing and future images that use it. Use **Rename** to enter a manual name, customize one image’s template, or return to the gallery default.
+
+| Placeholder | Value |
+| --- | --- |
+| `{{partnername}}` | The partner’s display name |
+| `{{int_index}}` | A stable, one-based import index |
+| `{{alpha_index}}` | The same index as A–Z, then AA–ZZ, then AAA and onward |
+
+Deleting an image leaves the other indices in place. This release supports image names. Gallery labels are planned for a future release.
+
 ## Worlds and document import
 
 Open **Lore → Create world** to name a world and optionally add a description, notes, profile photo, and background. Open the world to link characters, write lore, import a document, or add existing lore without a world. The lore editor and document importer let you select a world, a character, both, or neither. Deleting a world releases its character and lore links while keeping the records themselves.
@@ -95,7 +109,7 @@ Use **JDK 21** and the included Gradle wrapper. On Windows, run `gradlew.bat` in
 
 ### Android
 
-Install Android SDK Platform 36, Build Tools, and Platform Tools through the Android SDK Manager. Set `ANDROID_HOME` to your SDK directory or set `sdk.dir` in the repository’s untracked `local.properties`. Tera runs on Android 12 or newer (API 31).
+Install Android SDK Platform 36, Build Tools, Platform Tools, NDK 28.2.13676358, and CMake 3.22.1 through the Android SDK Manager. Set `ANDROID_HOME` to your SDK directory or set `sdk.dir` in the repository’s untracked `local.properties`. Tera runs on Android 12 or newer (API 31).
 
 ```sh
 ./gradlew :androidApp:assembleDebug
@@ -106,6 +120,10 @@ The debug APK is written to `androidApp/build/outputs/apk/debug/androidApp-debug
 ```sh
 ./gradlew :androidApp:installDebug
 ```
+
+### Image imports
+
+Android imports use the [NDK image decoder and PNG encoder](https://developer.android.com/ndk/guides/image-decoder) through `PngImages.convert`. The converter accepts Android-supported raster formats such as JPEG, PNG, WebP, GIF, BMP, ICO, and HEIF. It produces a static, 8-bit sRGB PNG with transparency and keeps source dimensions by default. Animated images contribute their first frame. Inputs are capped at 32 MiB and 120 megapixels, and PNG output is capped at 24 megapixels. Profile and world image pickers keep their existing 384-pixel size limit. Previously stored images remain readable.
 
 ### Android release signing
 
@@ -149,10 +167,10 @@ The root Gradle build includes both targets. Keep the Android SDK configured whe
 To work against the original implementation, you can clone it into the ignored `.ref` directory:
 
 ```sh
-gh repo clone AurielSolaris/Tera .ref
+gh repo clone AurielSolaris/Tera .ref -- --branch flutter-legacy
 ```
 
-The [Flutter documentation index](https://github.com/AurielSolaris/Tera/blob/main/docs/README.md) links to the implemented feature guides, design system, and database notes. The original repository is a reference for the rewrite.
+The [Flutter documentation index](https://github.com/AurielSolaris/Tera/blob/flutter-legacy/docs/README.md) links to the implemented feature guides, design system, and database notes. The legacy branch remains a reference for behavior and data compatibility.
 
 ## Local data and privacy
 

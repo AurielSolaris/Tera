@@ -25,6 +25,7 @@ import tera.worlds.createWorldsTable
 import java.util.prefs.Preferences
 import tera.materials.TeraMaterial
 import tera.chat.ChatStore
+import tera.gallery.GalleryStore
 
 fun main() {
     val path = Path.of(System.getProperty("user.home"), ".tera-compose", "tera.sqlite")
@@ -71,6 +72,7 @@ fun main() {
     }
     val alarms = AlarmStore(openLibrary)
     val chats = ChatStore(openLibrary, DesktopChatSecrets(path.resolveSibling("chat-credentials")))
+    val galleries = GalleryStore(openLibrary)
     val lore = SqlLoreStore(openLibrary)
     val worlds = SqlWorldStore(openLibrary)
     val backupImporter = DesktopBackupImporter(path)
@@ -90,6 +92,9 @@ fun main() {
                 partners = partners,
                 alarms = alarms,
                 chats = chats,
+                galleries = galleries,
+                pickGalleryImages = { onImages -> rememberGalleryPicker(onImages) },
+                decodeGalleryPhoto = ::decodeProfilePhoto,
                 alarmControls = { androidx.compose.material.Text("Desktop alarms ring while Tera is open.") },
                 alarmTonePicker = { tone, select -> DesktopAlarmTonePicker(tone, select) },
                 alarmMonitor = { DesktopAlarmMonitor(alarms, it) },

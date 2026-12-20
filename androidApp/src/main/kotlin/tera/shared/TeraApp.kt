@@ -53,6 +53,9 @@ import tera.backup.ImportBackupDialog
 import tera.chat.ChatScreen
 import tera.chat.ChatSession
 import tera.chat.ChatStore
+import tera.gallery.GalleryPng
+import tera.gallery.GalleryStore
+import tera.gallery.PartnerGallery
 import tera.lore.LoreDocumentSource
 import tera.lore.LorePdfPage
 import tera.lore.LoreScreen
@@ -79,6 +82,9 @@ fun TeraApp(
     worlds: WorldStore,
     alarms: AlarmStore,
     chats: ChatStore,
+    galleries: GalleryStore,
+    pickGalleryImages: @Composable ((List<() -> GalleryPng>) -> Unit) -> () -> Unit,
+    decodeGalleryPhoto: (ByteArray) -> ImageBitmap?,
     alarmsChanged: () -> Unit = {},
     alarmMonitor: @Composable (String) -> Unit = {},
     alarmControls: @Composable (String) -> Unit = {},
@@ -175,6 +181,9 @@ fun TeraApp(
                         worlds = worlds,
                         alarms = alarms,
                         chats = chats,
+                        galleries = galleries,
+                        pickGalleryImages = pickGalleryImages,
+                        decodeGalleryPhoto = decodeGalleryPhoto,
                         alarmsChanged = alarmsChanged,
                         alarmMonitor = alarmMonitor,
                         alarmControls = alarmControls,
@@ -456,6 +465,9 @@ private fun Dashboard(
     worlds: WorldStore,
     alarms: AlarmStore,
     chats: ChatStore,
+    galleries: GalleryStore,
+    pickGalleryImages: @Composable ((List<() -> GalleryPng>) -> Unit) -> () -> Unit,
+    decodeGalleryPhoto: (ByteArray) -> ImageBitmap?,
     alarmsChanged: () -> Unit = {},
     alarmMonitor: @Composable (String) -> Unit = {},
     alarmControls: @Composable (String) -> Unit = {},
@@ -481,6 +493,7 @@ private fun Dashboard(
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var addingPartner by rememberSaveable { mutableStateOf(false) }
+    var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var partnerProgressOpen by rememberSaveable { mutableStateOf(false) }
     var browsedPartners by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var editingPartner by rememberSaveable { mutableStateOf(false) }
@@ -502,10 +515,11 @@ private fun Dashboard(
     }
     val previousPartner = selectedPartner?.let { adjacentPartner(browseIds, it, -1) }
     val nextPartner = selectedPartner?.let { adjacentPartner(browseIds, it, 1) }
-    val canBrowse = inPartnerPage && !editingPartner && !partnerProgressOpen &&
+    val canBrowse = inPartnerPage && !editingPartner && !partnerProgressOpen && !galleryOpen &&
         !confirmingDelete && previousPartner != null && nextPartner != null
     val goToPartnerHub = {
         partnerProgressOpen = false
+        galleryOpen = false
         browsedPartners = arrayListOf()
         addingPartner = false
         editingPartner = false
@@ -514,6 +528,7 @@ private fun Dashboard(
     }
     val openPartner: (String) -> Unit = {
         partnerProgressOpen = false
+        galleryOpen = false
         addingPartner = false
         editingPartner = false
         selectedPartner = it
@@ -555,6 +570,7 @@ private fun Dashboard(
     handleBack(tab != DashboardTab.Home) {
         when {
             editingPartner -> editingPartner = false
+            galleryOpen -> galleryOpen = false
             partnerProgressOpen -> partnerProgressOpen = false
             inPartnerPage -> leavePartnerPage()
             settingsOpen -> settingsOpen = false
@@ -575,23 +591,25 @@ private fun Dashboard(
                 if (inPartnerPage) {
                     PartnerAction(
                         BackIcon,
-                        if (editingPartner || partnerProgressOpen) "Back to partner profile" else "Back to partners",
+                        if (editingPartner || partnerProgressOpen || galleryOpen) "Back to partner profile" else "Back to partners",
                         onClick = {
                             when {
                                 editingPartner -> editingPartner = false
+                                galleryOpen -> galleryOpen = false
                                 partnerProgressOpen -> partnerProgressOpen = false
                                 else -> leavePartnerPage()
                             }
                         },
                     )
                 }
-                if (!inPartnerPage || addingPartner || editingPartner || partnerProgressOpen) {
+                if (!inPartnerPage || addingPartner || editingPartner || partnerProgressOpen || galleryOpen) {
                     Text(
                         when {
                             tab == DashboardTab.Home -> "Tera"
                             addingPartner -> "Add partner"
                             editingPartner -> "Edit partner"
                             partnerProgressOpen -> "Progress"
+                            galleryOpen -> "Gallery"
                             settingsOpen -> "Settings"
                             tab == DashboardTab.Partners -> "Partners"
                             else -> tab.label
@@ -600,7 +618,7 @@ private fun Dashboard(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (inPartnerPage && !addingPartner && !editingPartner && !partnerProgressOpen) {
+                if (inPartnerPage && !addingPartner && !editingPartner && !partnerProgressOpen && !galleryOpen) {
                     Spacer(Modifier.weight(1f))
                     PartnerAction(TrophyIcon, "Partner progress", onClick = { partnerProgressOpen = true })
                     selectedPartner?.let { id -> StarPartnerAction(partners, profile.uuid, id) }
@@ -634,7 +652,7 @@ private fun Dashboard(
             }, theme, material, unreadChats)
         },
     ) { padding ->
-        key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner, partnerProgressOpen) {
+        key(tab, settingsOpen, addingPartner, selectedPartner, editingPartner, partnerProgressOpen, galleryOpen) {
             if (tab == DashboardTab.Chat) {
                 ChatScreen(profile.uuid, profile.username, chats, partners, chatSession, decodePhoto, handleBack,
                     Modifier.padding(padding).fillMaxSize().imePadding(),
@@ -655,6 +673,9 @@ private fun Dashboard(
                     handleBack = handleBack,
                     modifier = Modifier.padding(padding).fillMaxSize(),
                 )
+            } else if (tab == DashboardTab.Partners && galleryOpen && selectedPartner != null) {
+                PartnerGallery(profile.uuid, checkNotNull(selectedPartner), partners, galleries, pickGalleryImages,
+                    decodeGalleryPhoto, handleBack, Modifier.padding(padding).fillMaxSize())
             } else if (tab == DashboardTab.Partners && !inPartnerPage) {
                 key(importRevision) {
                     PartnerHub(partners, profile.uuid, addPartner, { id, visibleIds ->
@@ -724,6 +745,7 @@ private fun Dashboard(
                                         worlds = worlds, openWorld = openWorld,
                                         lore = lore,
                                         openChats = { openPartnerChats(id) },
+                                        openGallery = { galleryOpen = true },
                                         openLore = { entryId ->
                                             goToPartnerHub()
                                             requestedWorld = null

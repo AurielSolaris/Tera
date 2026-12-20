@@ -50,7 +50,7 @@ fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit): () -> Uni
                             val target = BufferedImage(
                                 (source.width * scale).roundToInt().coerceAtLeast(1),
                                 (source.height * scale).roundToInt().coerceAtLeast(1),
-                                BufferedImage.TYPE_INT_RGB,
+                                BufferedImage.TYPE_INT_ARGB,
                             )
                             val draw = target.createGraphics()
                             try {
@@ -59,7 +59,7 @@ fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit): () -> Uni
                                 draw.dispose()
                             }
                             ByteArrayOutputStream().use { buffer ->
-                                check(ImageIO.write(target, "jpg", buffer))
+                                check(ImageIO.write(target, "png", buffer))
                                 buffer.toByteArray()
                             }
                         }
