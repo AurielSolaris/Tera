@@ -31,6 +31,15 @@ data class SavedReply(
     val enabled: Boolean = true,
 )
 
+internal data class ChatTitleModel(val providerId: String = "qwen", val model: String = "qwen-flash")
+
+internal data class ChatModelPreferences(
+    val defaults: Map<String, String>,
+    val title: ChatTitleModel,
+) {
+    fun modelFor(thread: ChatThread): String = thread.model.ifBlank { defaults[thread.providerId].orEmpty() }
+}
+
 class ChatStore(private val open: () -> ImportDatabase, internal val secrets: ChatSecrets) {
     private var ready = false
 
@@ -208,6 +217,42 @@ class ChatStore(private val open: () -> ImportDatabase, internal val secrets: Ch
         }
     }
 
+    internal fun modelPreferences(owner: String): ChatModelPreferences = database().use { db ->
+        val defaults = buildMap {
+            db.query("SELECT provider, model FROM chat_provider_models WHERE owner = ?", listOf(owner)) {
+                put(checkNotNull(it.text("provider")), checkNotNull(it.text("model")))
+            }
+        }
+        var title = ChatTitleModel()
+        db.query("SELECT provider, model FROM chat_title_model WHERE owner = ?", listOf(owner)) {
+            title = ChatTitleModel(checkNotNull(it.text("provider")), checkNotNull(it.text("model")))
+        }
+        ChatModelPreferences(defaults, title)
+    }
+
+    internal fun saveDefaultModel(owner: String, provider: String, model: String) {
+        database().use { db ->
+            if (model.isBlank()) {
+                db.insert("DELETE FROM chat_provider_models WHERE owner = ? AND provider = ?", listOf(owner, provider))
+            } else {
+                db.insert("""
+                    INSERT INTO chat_provider_models (owner, provider, model) VALUES (?, ?, ?)
+                    ON CONFLICT(owner, provider) DO UPDATE SET model = excluded.model
+                """.trimIndent(), listOf(owner, provider, model.trim()))
+            }
+        }
+    }
+
+    internal fun saveTitleModel(owner: String, model: ChatTitleModel) {
+        require(model.model.isNotBlank())
+        database().use {
+            it.insert("""
+                INSERT INTO chat_title_model (owner, provider, model) VALUES (?, ?, ?)
+                ON CONFLICT(owner) DO UPDATE SET provider = excluded.provider, model = excluded.model
+            """.trimIndent(), listOf(owner, model.providerId, model.model.trim()))
+        }
+    }
+
     fun saveProvider(owner: String, provider: ChatProvider, key: String?) {
         provider.endpoint()
         if (defaultProviders.none { it.id == provider.id }) {
@@ -226,7 +271,12 @@ class ChatStore(private val open: () -> ImportDatabase, internal val secrets: Ch
     fun deleteProvider(owner: String, provider: ChatProvider) {
         secrets.save(secretId(owner, provider), null)
         database().use {
-            it.insert("DELETE FROM chat_providers WHERE owner = ? AND id = ?", listOf(owner, provider.id))
+            it.transaction {
+                if (it.insert("DELETE FROM chat_providers WHERE owner = ? AND id = ?", listOf(owner, provider.id))) {
+                    it.insert("DELETE FROM chat_provider_models WHERE owner = ? AND provider = ?", listOf(owner, provider.id))
+                    it.insert("DELETE FROM chat_title_model WHERE owner = ? AND provider = ?", listOf(owner, provider.id))
+                }
+            }
         }
     }
 
@@ -266,6 +316,18 @@ class ChatStore(private val open: () -> ImportDatabase, internal val secrets: Ch
             """
             CREATE TABLE IF NOT EXISTS chat_personalities (
                 partner_id TEXT PRIMARY KEY REFERENCES partners(id) ON DELETE CASCADE, prompt TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS chat_provider_models (
+                owner TEXT NOT NULL REFERENCES user_profiles(uuid) ON DELETE CASCADE,
+                provider TEXT NOT NULL, model TEXT NOT NULL, PRIMARY KEY (owner, provider)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS chat_title_model (
+                owner TEXT PRIMARY KEY REFERENCES user_profiles(uuid) ON DELETE CASCADE,
+                provider TEXT NOT NULL, model TEXT NOT NULL
             )
             """,
             """

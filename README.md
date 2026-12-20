@@ -14,6 +14,16 @@ This repository contains the Kotlin and Compose rewrite of Tera. Android is the 
 
 See [Saber’s profile](screenshots/framed/03-character-profile.webp), the [Lore library](screenshots/framed/04-lore.webp), a [lore entry](screenshots/framed/06-lore-entry.webp), [Deb’s profile](screenshots/framed/07-profile.webp), and [Alarms](screenshots/framed/08-alarms.webp).
 
+### Chat on Android
+
+<p>
+  <img src="screenshots/chat/inbox.webp" width="220" alt="Chat inbox with two partner conversations">
+  <img src="screenshots/chat/conversation.webp" width="220" alt="Conversation with an AI reply rendered in Markdown">
+  <img src="screenshots/chat/conversation-settings.webp" width="220" alt="Conversation settings with title and provider controls">
+</p>
+
+See the [model and prompt template controls](screenshots/chat/model-and-template.webp) and [partner personality and response limits](screenshots/chat/personality-and-limits.webp).
+
 ### Themes and appearance
 
 <p>
@@ -61,13 +71,13 @@ Open **Chat → New chat** or choose **Chats with** on a partner profile. Search
 
 Manual mode lets you write as yourself or your partner, add scene notes, and use per-partner saved replies. Saved replies can be sent on demand or triggered by a phrase. Messages render Markdown, including links, lists, quotes, and code blocks.
 
-For AI replies, open **Chat → AI providers** to save and test a key. Tera has fixed routes for OpenAI, Claude, DeepSeek, Kimi, Qwen, Mistral, and SiliconFlow. Qwen uses US (Virginia) Model Studio credentials. In conversation settings, select the provider, then fetch its models or enter an exact model ID. AI replies stream as text arrives. Tap **Stop** to keep the text received so far.
+For AI replies, open **Chat → AI providers** to save and test a key. Tera has fixed routes for OpenAI, Claude, DeepSeek, Kimi, Qwen, Mistral, and SiliconFlow. Qwen uses US (Virginia) Model Studio credentials. Set a **Default model ID** on each provider by fetching its catalog or entering an exact model ID. Conversations use that provider default automatically. To use a different model for one conversation, enter a model override in its settings. AI replies stream as text arrives. Tap **Stop** to keep the text received so far.
 
 ### Prompt templates and titles
 
 Choose **In-character conversation**, **Collaborative scene**, or **Everyday check-in** in conversation settings. Each template fills the editable system prompt. When Tera sends the prompt, it substitutes `{{user}}` or `{{username}}` with your profile name and `{{bot}}` or `{{partnername}}` with the partner’s display name.
 
-Set a title manually or select **Suggest title with Qwen**. The suggestion uses the fixed `qwen-flash` model and sends up to the first six messages with your Qwen API key. Review or edit the suggestion before saving.
+Set a title manually or select **Suggest title**. Under **Chat → AI providers → Chat title model**, choose the provider and model used for suggestions. The initial selection is Qwen with `qwen-flash`. Tera sends up to the first six messages to the selected provider. Review or edit the suggestion before saving.
 
 ### Custom providers
 

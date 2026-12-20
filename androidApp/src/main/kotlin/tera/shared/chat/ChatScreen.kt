@@ -103,7 +103,9 @@ internal class ChatSession(private val scope: CoroutineScope) {
                         if (lastOrNull()?.role != "user") add(ChatTurn("user", "(Continue.)"))
                     }
                     val text = StringBuilder()
-                    ChatApi.reply(provider, key, thread.model, renderChatPrompt(prompt, username, partner.title),
+                    val model = store.modelPreferences(owner).modelFor(thread)
+                    check(model.isNotBlank()) { "Choose a model in conversation settings or set a provider default." }
+                    ChatApi.reply(provider, key, model, renderChatPrompt(prompt, username, partner.title),
                         turns, thread.maxTokens, thread.temperature.takeIf { it >= 0 }?.div(100.0),
                         stream = generation.stream) { chunk ->
                         generation.stream.checkRunning()
@@ -157,6 +159,7 @@ internal fun ChatScreen(
     var providersOpen by rememberSaveable(showProviders) { mutableStateOf(showProviders) }
     var pickingPartner by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
+    val modelPreferences = remember(owner, session.revision) { store.modelPreferences(owner) }
     val threads = remember(owner, session.revision, pickingPartner) { store.threads(owner) }
     val people = remember(owner, session.revision) { partners.list(owner) }
     val thread = threads.firstOrNull { it.id == selected }
@@ -180,7 +183,7 @@ internal fun ChatScreen(
             thread != null -> {
                 val partner = remember(thread.partnerId) { partners.load(owner, thread.partnerId) }
                 if (partner != null) {
-                    Conversation(owner, username, thread, partner, store, session, decodePhoto,
+                    Conversation(owner, username, thread, partner, store, session, decodePhoto, modelPreferences,
                         close = { selected = null }, openProviders = { providersOpen = true })
                 }
             }
@@ -228,7 +231,7 @@ internal fun ChatScreen(
                                         overflow = TextOverflow.Ellipsis)
                                     Text(item.preview.ifBlank { "No messages yet" }, maxLines = 2,
                                         overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.body2)
-                                    Text(listOfNotNull(summary?.title, if (item.providerId.isEmpty()) "Manual" else item.model,
+                                    Text(listOfNotNull(summary?.title, if (item.providerId.isEmpty()) "Manual" else modelPreferences.modelFor(item),
                                         item.tags.takeIf { it.isNotBlank() }).joinToString(" · "), maxLines = 1,
                                         overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.caption)
                                 }
@@ -291,6 +294,7 @@ private fun ColumnScope.Conversation(
     store: ChatStore,
     session: ChatSession,
     decode: (ByteArray) -> ImageBitmap?,
+    modelPreferences: ChatModelPreferences,
     close: () -> Unit,
     openProviders: () -> Unit,
 ) {
@@ -341,7 +345,7 @@ private fun ColumnScope.Conversation(
         Column(Modifier.weight(1f)) {
             Text(thread.title.ifBlank { partner.title }, style = MaterialTheme.typography.h6,
                 overflow = TextOverflow.Ellipsis, maxLines = 1)
-            Text(if (ai) "${thread.model} · ${thread.tokens} tokens" else "${partner.title} · Manual",
+            Text(if (ai) "${modelPreferences.modelFor(thread).ifBlank { "Choose a model" }} · ${thread.tokens} tokens" else "${partner.title} · Manual",
                 maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.caption)
         }
         PartnerAction(SettingsIcon, "Conversation settings", enabled = !busy, onClick = { settings = true })
@@ -417,7 +421,7 @@ private fun ColumnScope.Conversation(
             modifier = Modifier.heightIn(min = 48.dp)) { Text("Send") }
     }
     if (settings) {
-        ThreadSettings(owner, thread, store, dismiss = { settings = false }, openProviders = {
+        ThreadSettings(owner, thread, store, modelPreferences, dismiss = { settings = false }, openProviders = {
             settings = false
             openProviders()
         }, delete = {
