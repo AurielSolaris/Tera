@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
@@ -85,6 +87,8 @@ fun TeraApp(
     galleries: GalleryStore,
     pickGalleryImages: @Composable ((List<() -> GalleryPng>) -> Unit) -> () -> Unit,
     decodeGalleryPhoto: (ByteArray) -> ImageBitmap?,
+    buildGalleryPreview: (ByteArray) -> ByteArray,
+    partnerPhotoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
     alarmsChanged: () -> Unit = {},
     alarmMonitor: @Composable (String) -> Unit = {},
     alarmControls: @Composable (String) -> Unit = {},
@@ -184,6 +188,8 @@ fun TeraApp(
                         galleries = galleries,
                         pickGalleryImages = pickGalleryImages,
                         decodeGalleryPhoto = decodeGalleryPhoto,
+                        buildGalleryPreview = buildGalleryPreview,
+                        partnerPhotoPicker = partnerPhotoPicker,
                         alarmsChanged = alarmsChanged,
                         alarmMonitor = alarmMonitor,
                         alarmControls = alarmControls,
@@ -468,6 +474,8 @@ private fun Dashboard(
     galleries: GalleryStore,
     pickGalleryImages: @Composable ((List<() -> GalleryPng>) -> Unit) -> () -> Unit,
     decodeGalleryPhoto: (ByteArray) -> ImageBitmap?,
+    buildGalleryPreview: (ByteArray) -> ByteArray,
+    partnerPhotoPicker: @Composable ((Result<ByteArray>) -> Unit) -> () -> Unit,
     alarmsChanged: () -> Unit = {},
     alarmMonitor: @Composable (String) -> Unit = {},
     alarmControls: @Composable (String) -> Unit = {},
@@ -675,7 +683,7 @@ private fun Dashboard(
                 )
             } else if (tab == DashboardTab.Partners && galleryOpen && selectedPartner != null) {
                 PartnerGallery(profile.uuid, checkNotNull(selectedPartner), partners, galleries, pickGalleryImages,
-                    decodeGalleryPhoto, handleBack, Modifier.padding(padding).fillMaxSize())
+                    decodeGalleryPhoto, buildGalleryPreview, handleBack, Modifier.padding(padding).fillMaxSize())
             } else if (tab == DashboardTab.Partners && !inPartnerPage) {
                 key(importRevision) {
                     PartnerHub(partners, profile.uuid, addPartner, { id, visibleIds ->
@@ -719,7 +727,7 @@ private fun Dashboard(
                         tab == DashboardTab.Partners -> {
                             val id = selectedPartner
                             when {
-                                addingPartner -> PartnerEditor(partners, profile.uuid, decodePhoto, photoPicker, openPartner)
+                                addingPartner -> PartnerEditor(partners, profile.uuid, decodePhoto, partnerPhotoPicker, openPartner)
                                 id != null && partnerProgressOpen -> PartnerProgress(
                                     profile.uuid, id, partners, chats, lore, worlds, alarms,
                                     editAnniversary = {
@@ -741,7 +749,7 @@ private fun Dashboard(
                                     }
                                     PartnerDetail(
                                         partners, profile.uuid, id, theme, decodePhoto, editingPartner,
-                                        photoPicker = photoPicker, open = openPartner,
+                                        photoPicker = partnerPhotoPicker, open = openPartner,
                                         worlds = worlds, openWorld = openWorld,
                                         lore = lore,
                                         openChats = { openPartnerChats(id) },
@@ -1179,14 +1187,14 @@ private fun HomeContent(
                 elevation = 0.dp,
             ) {
                 Column {
-                    val portrait = remember(partner.avatar) {
-                        partner.avatar?.let { runCatching { decodePhoto(it) }.getOrNull() }
+                    val portrait by produceState<ImageBitmap?>(null, partner.id, partner.avatar) {
+                        value = withContext(Dispatchers.IO) {
+                            partner.avatar?.let { runCatching { decodePhoto(it) }.getOrNull() }
+                        }
                     }
-                    if (portrait != null) {
-                        Image(
-                            portrait, null, Modifier.fillMaxWidth().height(200.dp),
-                            contentScale = ContentScale.Crop,
-                        )
+                    portrait?.let { bitmap ->
+                        val painter = remember(bitmap) { BitmapPainter(bitmap, filterQuality = FilterQuality.High) }
+                        Image(painter, null, Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Crop)
                     }
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(partner.title, style = MaterialTheme.typography.h5)

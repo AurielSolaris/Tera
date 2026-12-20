@@ -95,6 +95,8 @@ fun main() {
                 galleries = galleries,
                 pickGalleryImages = { onImages -> rememberGalleryPicker(onImages) },
                 decodeGalleryPhoto = ::decodeProfilePhoto,
+                buildGalleryPreview = ::makeGalleryPreview,
+                partnerPhotoPicker = { onResult -> rememberProfilePhotoPicker(onResult, maxEdge = 960) },
                 alarmControls = { androidx.compose.material.Text("Desktop alarms ring while Tera is open.") },
                 alarmTonePicker = { tone, select -> DesktopAlarmTonePicker(tone, select) },
                 alarmMonitor = { DesktopAlarmMonitor(alarms, it) },

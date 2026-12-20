@@ -157,6 +157,28 @@ class GalleryStore(private val open: () -> ImportDatabase) {
             }
         }
 
+    internal fun preview(owner: String, partner: String, id: String): ByteArray? = database().use { db ->
+        var preview: ByteArray? = null
+        db.query("""
+            SELECT v.png FROM gallery_previews v JOIN gallery_images i ON i.id = v.image_id
+            JOIN partners p ON p.id = i.partner_id
+            WHERE p.user_uuid = ? AND i.partner_id = ? AND i.id = ?
+        """.trimIndent(), listOf(owner, partner, id)) { preview = it.blob("png") }
+        preview
+    }
+
+    internal fun storePreview(owner: String, partner: String, id: String, png: ByteArray) {
+        require(png.size in 1..MaxPreviewBytes)
+        database().use {
+            it.insert("""
+                INSERT INTO gallery_previews (image_id, png)
+                SELECT i.id, ? FROM gallery_images i JOIN partners p ON p.id = i.partner_id
+                WHERE p.user_uuid = ? AND i.partner_id = ? AND i.id = ?
+                ON CONFLICT(image_id) DO NOTHING
+            """.trimIndent(), listOf(png, owner, partner, id))
+        }
+    }
+
     internal fun rename(owner: String, partner: String, id: String, mode: ImageNameMode, name: String) {
         require(mode == ImageNameMode.Default || name.isNotBlank())
         require(mode != ImageNameMode.Template || validGalleryTemplate(name))
@@ -193,6 +215,11 @@ class GalleryStore(private val open: () -> ImportDatabase) {
                 number INTEGER NOT NULL, name_mode TEXT NOT NULL, name TEXT NOT NULL, thumbnail BLOB NOT NULL,
                 png_size INTEGER NOT NULL,
                 UNIQUE(partner_id, number)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS gallery_previews (
+                image_id TEXT PRIMARY KEY REFERENCES gallery_images(id) ON DELETE CASCADE, png BLOB NOT NULL
             )
             """,
             """

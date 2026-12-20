@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import tera.gallery.boundedPreview
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -16,14 +17,17 @@ fun decodeProfilePhoto(bytes: ByteArray) =
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
 
 @Composable
-fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit): () -> Unit {
+fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit, maxEdge: Int = 384): () -> Unit {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { PngImages.convert(resolver, uri, maxEdge = 384) }
+                    runCatching {
+                        val source = PngImages.read(resolver, uri)
+                        boundedPreview(maxEdge) { edge -> PngImages.convert(source, maxEdge = edge) }
+                    }
                 }
                 onResult(result)
             }

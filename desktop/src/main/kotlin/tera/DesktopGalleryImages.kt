@@ -9,6 +9,7 @@ import javax.imageio.ImageIO
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 import tera.gallery.GalleryPng
+import tera.gallery.boundedPreview
 
 @Composable
 internal fun rememberGalleryPicker(onImages: (List<() -> GalleryPng>) -> Unit): () -> Unit = {
@@ -35,23 +36,43 @@ internal fun rememberGalleryPicker(onImages: (List<() -> GalleryPng>) -> Unit): 
                             reader.dispose()
                         }
                     }
-                    val largest = maxOf(image.width, image.height)
-                    val thumb = if (largest <= 192) image else BufferedImage(
-                        (image.width * 192 / largest).coerceAtLeast(1),
-                        (image.height * 192 / largest).coerceAtLeast(1),
-                        BufferedImage.TYPE_INT_ARGB,
-                    ).also {
-                        val graphics = it.createGraphics()
-                        try {
-                            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-                            graphics.drawImage(image, 0, 0, it.width, it.height, null)
-                        } finally {
-                            graphics.dispose()
-                        }
-                    }
-                    GalleryPng(png(image), png(thumb))
+                    GalleryPng(png(image), png(scalePreview(image, 192)))
                 }
             })
+        }
+    }
+}
+
+internal fun makeGalleryPreview(bytes: ByteArray): ByteArray =
+    ImageIO.createImageInputStream(bytes.inputStream()).use { stream ->
+        val reader = ImageIO.getImageReaders(stream).next()
+        val image = try {
+            reader.input = stream
+            val options = reader.defaultReadParam
+            val largest = maxOf(reader.getWidth(0), reader.getHeight(0))
+            val sample = (largest / 1680).coerceAtLeast(1)
+            options.setSourceSubsampling(sample, sample, 0, 0)
+            reader.read(0, options)
+        } finally {
+            reader.dispose()
+        }
+        boundedPreview(840) { png(scalePreview(image, it)) }
+    }
+
+internal fun scalePreview(image: BufferedImage, edge: Int): BufferedImage {
+    val largest = maxOf(image.width, image.height)
+    if (largest <= edge) return image
+    return BufferedImage(
+        (image.width * edge / largest).coerceAtLeast(1),
+        (image.height * edge / largest).coerceAtLeast(1),
+        BufferedImage.TYPE_INT_ARGB,
+    ).also {
+        val graphics = it.createGraphics()
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            graphics.drawImage(image, 0, 0, it.width, it.height, null)
+        } finally {
+            graphics.dispose()
         }
     }
 }

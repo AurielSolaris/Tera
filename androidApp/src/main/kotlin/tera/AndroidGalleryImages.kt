@@ -1,6 +1,9 @@
 package tera.android
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
+import tera.gallery.boundedPreview
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +29,31 @@ internal fun rememberGalleryPicker(onImages: (List<() -> GalleryPng>) -> Unit): 
     return { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
-internal fun decodeGalleryPhoto(bytes: ByteArray) = BitmapFactory.Options().let { options ->
+internal fun decodeGalleryPhoto(bytes: ByteArray) = decodeGalleryBitmap(bytes)?.asImageBitmap()
+
+internal fun makeGalleryPreview(bytes: ByteArray): ByteArray {
+    val bitmap = checkNotNull(decodeGalleryBitmap(bytes))
+    try {
+        return boundedPreview(840) { edge ->
+            val largest = maxOf(bitmap.width, bitmap.height)
+            val preview = if (largest <= edge) bitmap else Bitmap.createScaledBitmap(bitmap,
+                (bitmap.width * edge / largest).coerceAtLeast(1),
+                (bitmap.height * edge / largest).coerceAtLeast(1), true)
+            try {
+                ByteArrayOutputStream().use {
+                    check(preview.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    it.toByteArray()
+                }
+            } finally {
+                if (preview !== bitmap) preview.recycle()
+            }
+        }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun decodeGalleryBitmap(bytes: ByteArray) = BitmapFactory.Options().let { options ->
     options.inJustDecodeBounds = true
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     options.inJustDecodeBounds = false
@@ -34,5 +61,5 @@ internal fun decodeGalleryPhoto(bytes: ByteArray) = BitmapFactory.Options().let 
     while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 1800) {
         options.inSampleSize *= 2
     }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
 }

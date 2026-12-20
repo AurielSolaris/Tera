@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
                 galleries = galleries,
                 pickGalleryImages = { onImages -> rememberGalleryPicker(onImages) },
                 decodeGalleryPhoto = ::decodeGalleryPhoto,
+                buildGalleryPreview = ::makeGalleryPreview,
+                partnerPhotoPicker = { onResult -> rememberProfilePhotoPicker(onResult, maxEdge = 960) },
                 alarmsChanged = { refreshAndroidAlarms(applicationContext, reset = true) },
                 alarmControls = {
                     androidx.compose.runtime.key(alarmPermissionRevision) { AndroidAlarmControls(this) }

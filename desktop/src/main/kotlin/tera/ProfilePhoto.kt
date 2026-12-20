@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.awt.EventQueue
-import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import javax.swing.JFileChooser
@@ -13,12 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
-import kotlin.math.roundToInt
+import tera.gallery.boundedPreview
 
 fun decodeProfilePhoto(bytes: ByteArray) = Image.makeFromEncoded(bytes).use { it.toComposeImageBitmap() }
 
 @Composable
-fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit): () -> Unit {
+fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit, maxEdge: Int = 384): () -> Unit {
     val scope = rememberCoroutineScope()
     return {
         EventQueue.invokeLater {
@@ -37,7 +36,7 @@ fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit): () -> Uni
                                 val reader = readers.next()
                                 try {
                                     reader.input = stream
-                                    val sample = (maxOf(reader.getWidth(0), reader.getHeight(0)) / 384)
+                                    val sample = (maxOf(reader.getWidth(0), reader.getHeight(0)) / (maxEdge * 2))
                                         .coerceAtLeast(1)
                                     val options = reader.defaultReadParam
                                     options.setSourceSubsampling(sample, sample, 0, 0)
@@ -46,21 +45,11 @@ fun rememberProfilePhotoPicker(onResult: (Result<ByteArray>) -> Unit): () -> Uni
                                     reader.dispose()
                                 }
                             }
-                            val scale = minOf(1.0, 384.0 / maxOf(source.width, source.height))
-                            val target = BufferedImage(
-                                (source.width * scale).roundToInt().coerceAtLeast(1),
-                                (source.height * scale).roundToInt().coerceAtLeast(1),
-                                BufferedImage.TYPE_INT_ARGB,
-                            )
-                            val draw = target.createGraphics()
-                            try {
-                                draw.drawImage(source, 0, 0, target.width, target.height, null)
-                            } finally {
-                                draw.dispose()
-                            }
-                            ByteArrayOutputStream().use { buffer ->
-                                check(ImageIO.write(target, "png", buffer))
-                                buffer.toByteArray()
+                            boundedPreview(maxEdge) { edge ->
+                                ByteArrayOutputStream().use { buffer ->
+                                    check(ImageIO.write(scalePreview(source, edge), "png", buffer))
+                                    buffer.toByteArray()
+                                }
                             }
                         }
                     }

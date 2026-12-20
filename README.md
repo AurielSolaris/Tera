@@ -85,7 +85,7 @@ A custom provider accepts a **Name**, **API mode**, **API key**, **API host**, a
 
 ## Partner gallery
 
-Open a partner profile and tap **Gallery** beside **See Soul Sisters** to add images or view that partner’s collection. Tera stores new imports as lossless PNGs. You can open, rename, or delete individual images.
+Open a partner profile and tap **Gallery** beside **See Soul Sisters** to add images or view that partner’s collection. Tera stores new imports as lossless PNGs and caches higher-resolution gallery previews from the stored originals. You can open, rename, or delete individual images.
 
 New images use `{{partnername}}-{{int_index}}` by default, such as `Uriel-1`. **Naming** changes the gallery default for existing and future images that use it. Use **Rename** to enter a manual name, customize one image’s template, or return to the gallery default.
 
@@ -123,7 +123,7 @@ The debug APK is written to `androidApp/build/outputs/apk/debug/androidApp-debug
 
 ### Image imports
 
-Android imports use the [NDK image decoder and PNG encoder](https://developer.android.com/ndk/guides/image-decoder) through `PngImages.convert`. The converter accepts Android-supported raster formats such as JPEG, PNG, WebP, GIF, BMP, ICO, and HEIF. It produces a static, 8-bit sRGB PNG with transparency and keeps source dimensions by default. Animated images contribute their first frame. Inputs are capped at 32 MiB and 120 megapixels, and PNG output is capped at 24 megapixels. Profile and world image pickers keep their existing 384-pixel size limit. Previously stored images remain readable.
+Android imports use the [NDK image decoder and PNG encoder](https://developer.android.com/ndk/guides/image-decoder) through `PngImages.convert`. The converter accepts Android-supported raster formats such as JPEG, PNG, WebP, GIF, BMP, ICO, and HEIF. It produces a static, 8-bit sRGB PNG with transparency and keeps source dimensions by default. Animated images contribute their first frame. Inputs are capped at 32 MiB and 120 megapixels, and PNG output is capped at 24 megapixels. Profile and world images keep their 384-pixel size limit. New partner portraits can store up to 960 pixels on the long edge for sharper previews on Home. Previously stored images remain readable.
 
 ### Android release signing
 

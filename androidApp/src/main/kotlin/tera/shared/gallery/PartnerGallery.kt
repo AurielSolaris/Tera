@@ -17,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,7 @@ internal fun PartnerGallery(
     store: GalleryStore,
     pick: @Composable ((List<() -> GalleryPng>) -> Unit) -> () -> Unit,
     decode: (ByteArray) -> ImageBitmap?,
+    buildPreview: (ByteArray) -> ByteArray,
     handleBack: @Composable (Boolean, () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -142,7 +145,7 @@ internal fun PartnerGallery(
                     val name = item.displayName(loaded.partnerName, loaded.template)
                     Card(onClick = { selected = item.id }, shape = RoundedCornerShape(14.dp)) {
                         Column {
-                            GalleryPicture(owner, partner, item.id, store, decode, thumbnail = true,
+                            GalleryPicture(owner, partner, item.id, store, decode, buildPreview, thumbnail = true,
                                 modifier = Modifier.fillMaxWidth().aspectRatio(1f), scale = ContentScale.Crop)
                             Text(name, Modifier.padding(10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.body2)
@@ -157,7 +160,7 @@ internal fun PartnerGallery(
                     PartnerAction(BackIcon, "Back to gallery", onClick = closeImage)
                     Text(image.displayName(loaded.partnerName, loaded.template), style = MaterialTheme.typography.h6)
                 }
-                GalleryPicture(owner, partner, image.id, store, decode, thumbnail = false,
+                GalleryPicture(owner, partner, image.id, store, decode, buildPreview, thumbnail = false,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 540.dp), scale = ContentScale.Fit)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = { editName = true }, enabled = !busy) { Text("Rename") }
@@ -199,17 +202,39 @@ internal fun PartnerGallery(
 
 private data class GalleryContents(val partnerName: String, val template: String, val images: List<GalleryImage>)
 
+private val previewDispatcher = Dispatchers.IO.limitedParallelism(1)
+
 @Composable
 private fun GalleryPicture(
     owner: String, partner: String, id: String, store: GalleryStore, decode: (ByteArray) -> ImageBitmap?,
-    thumbnail: Boolean, modifier: Modifier, scale: ContentScale,
+    buildPreview: (ByteArray) -> ByteArray, thumbnail: Boolean, modifier: Modifier, scale: ContentScale,
 ) {
     val result by produceState<Result<ImageBitmap?>?>(null, owner, partner, id, thumbnail) {
-        value = withContext(Dispatchers.IO) { runCatching { store.load(owner, partner, id, thumbnail)?.let(decode) } }
+        if (!thumbnail) {
+            value = withContext(Dispatchers.IO) { runCatching { store.load(owner, partner, id, false)?.let(decode) } }
+            return@produceState
+        }
+        val cached = withContext(Dispatchers.IO) { runCatching { store.preview(owner, partner, id)?.let(decode) } }.getOrNull()
+        if (cached != null) {
+            value = Result.success(cached)
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) { runCatching { store.load(owner, partner, id, true)?.let(decode) } }
+        val detailed = withContext(previewDispatcher) {
+            runCatching {
+                val original = store.load(owner, partner, id, false) ?: return@runCatching null
+                val png = buildPreview(original)
+                val bitmap = decode(png)
+                if (bitmap != null) store.storePreview(owner, partner, id, png)
+                bitmap
+            }
+        }.getOrNull()
+        if (detailed != null) value = Result.success(detailed)
     }
     val image = result?.getOrNull()
     if (image != null) {
-        Image(image, null, modifier, contentScale = scale)
+        val painter = remember(image) { BitmapPainter(image, filterQuality = FilterQuality.High) }
+        Image(painter, null, modifier, contentScale = scale)
     } else {
         Box(modifier.background(MaterialTheme.colors.surface), contentAlignment = Alignment.Center) {
             if (result == null) CircularProgressIndicator(Modifier.size(24.dp))
